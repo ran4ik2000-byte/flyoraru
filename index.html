@@ -1,0 +1,3064 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Flyora — Поиск и бронирование авиабилетов</title>
+<style>
+  :root{
+    --bg:#EEF4FB;
+    --surface:#FFFFFF;
+    --surface-alt:#F8FAFC;
+    --ink:#0F172A;
+    --ink-2:#334155;
+    --muted:#64748B;
+    --line:#E2E8F0;
+    --line-strong:#CBD5E1;
+    --brand:#0057FF;
+    --brand-hover:#0044CC;
+    --brand-soft:#EAF2FF;
+    --accent:#F97316;
+    --accent-hover:#EA580C;
+    --ok:#059669;
+    --ok-soft:#ECFDF5;
+    --warn:#D97706;
+    --warn-soft:#FFFBEB;
+    --err:#DC2626;
+    --err-soft:#FEF2F2;
+    --radius-xl:24px;
+    --radius-lg:18px;
+    --radius-md:12px;
+    --radius-sm:9px;
+    --shadow-sm:0 2px 10px rgba(15,23,42,.04);
+    --shadow-md:0 12px 30px rgba(15,23,42,.07);
+    --shadow-lg:0 24px 54px rgba(0,87,255,.12);
+  }
+
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{
+    font-family:-apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, Arial, sans-serif;
+    background:var(--bg);
+    color:var(--ink);
+    line-height:1.5;
+    -webkit-font-smoothing:antialiased;
+    overflow-x:hidden;
+    position:relative;
+  }
+
+  /* ATMOSPHERIC BACKGROUND */
+  .bg-canvas{
+    position:fixed;
+    inset:0;
+    z-index:-2;
+    pointer-events:none;
+    overflow:hidden;
+    background:
+      radial-gradient(circle at 14% 12%, rgba(0, 87, 255, 0.14), transparent 42%),
+      radial-gradient(circle at 86% 18%, rgba(14, 165, 233, 0.15), transparent 44%),
+      radial-gradient(circle at 52% 88%, rgba(249, 115, 22, 0.08), transparent 48%),
+      linear-gradient(180deg, #E8F1FC 0%, #F4F8FD 52%, #EDF3FA 100%);
+  }
+  .bg-grid{
+    position:fixed;
+    inset:0;
+    z-index:-1;
+    pointer-events:none;
+    background-image:
+      linear-gradient(to right, rgba(15, 23, 42, 0.032) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(15, 23, 42, 0.032) 1px, transparent 1px);
+    background-size:44px 44px;
+    mask-image:radial-gradient(ellipse 85% 75% at 50% 25%, #000 35%, transparent 100%);
+    -webkit-mask-image:radial-gradient(ellipse 85% 75% at 50% 25%, #000 35%, transparent 100%);
+  }
+  .orb{
+    position:absolute;
+    border-radius:50%;
+    filter:blur(64px);
+    opacity:.65;
+    will-change:transform;
+  }
+  .orb-1{
+    width:460px;height:460px;
+    top:-130px;left:-110px;
+    background:rgba(0, 87, 255, 0.22);
+    animation:driftOne 18s ease-in-out infinite alternate;
+  }
+  .orb-2{
+    width:520px;height:520px;
+    top:40px;right:-160px;
+    background:rgba(56, 189, 248, 0.24);
+    animation:driftTwo 22s ease-in-out infinite alternate;
+  }
+  .orb-3{
+    width:380px;height:380px;
+    bottom:-110px;left:22%;
+    background:rgba(249, 115, 22, 0.14);
+    animation:driftThree 20s ease-in-out infinite alternate;
+  }
+  .bg-routes{
+    position:fixed;
+    inset:0;
+    z-index:-1;
+    width:100%;
+    height:100%;
+    pointer-events:none;
+    opacity:.55;
+  }
+  .route-path{
+    stroke-dasharray:6 8;
+    animation:dashFlow 28s linear infinite;
+  }
+
+  @keyframes driftOne{
+    0%{transform:translate(0, 0) scale(1);}
+    100%{transform:translate(65px, 45px) scale(1.08);}
+  }
+  @keyframes driftTwo{
+    0%{transform:translate(0, 0) scale(1);}
+    100%{transform:translate(-70px, 55px) scale(0.95);}
+  }
+  @keyframes driftThree{
+    0%{transform:translate(0, 0) scale(1);}
+    100%{transform:translate(50px, -45px) scale(1.06);}
+  }
+  @keyframes dashFlow{
+    to{stroke-dashoffset:-280;}
+  }
+
+  /* ENTRANCE & INTERACTION ANIMATIONS */
+  @keyframes fadeUp{
+    from{opacity:0;transform:translateY(14px);}
+    to{opacity:1;transform:translateY(0);}
+  }
+  @keyframes popScale{
+    from{opacity:0;transform:translateY(8px) scale(.985);}
+    to{opacity:1;transform:translateY(0) scale(1);}
+  }
+  @keyframes toastSlideUp{
+    from{opacity:0;transform:translateY(24px);}
+    to{opacity:1;transform:translateY(0);}
+  }
+
+  .anim-hero{animation:fadeUp .65s cubic-bezier(.22,1,.36,1) both;}
+  .anim-card{animation:fadeUp .75s cubic-bezier(.22,1,.36,1) .08s both;}
+
+  /* HEADER */
+  header{
+    position:fixed;
+    top:0;left:0;right:0;
+    z-index:1000;
+    background:rgba(255,255,255,.86);
+    backdrop-filter:blur(16px);
+    border-bottom:1px solid rgba(226,232,240,.85);
+    transition:background .2s ease, box-shadow .2s ease;
+  }
+  .nav{
+    max-width:1180px;
+    margin:0 auto;
+    padding:13px 24px;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:20px;
+  }
+  .logo{
+    display:inline-flex;
+    align-items:center;
+    gap:10px;
+    font-size:1.45rem;
+    font-weight:800;
+    color:var(--ink);
+    letter-spacing:-.04em;
+    text-decoration:none;
+    transition:transform .2s ease;
+  }
+  .logo:hover{transform:translateY(-1px);}
+  .logo-mark{
+    width:34px;height:34px;
+    border-radius:10px;
+    background:linear-gradient(135deg, var(--brand), #0284C7);
+    color:#fff;
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    font-size:.82rem;
+    font-weight:800;
+    letter-spacing:.02em;
+    box-shadow:0 6px 14px rgba(0,87,255,.24);
+  }
+  .nav-links{
+    display:flex;
+    align-items:center;
+    gap:28px;
+    list-style:none;
+  }
+  .nav-links a{
+    position:relative;
+    text-decoration:none;
+    color:var(--ink-2);
+    font-weight:600;
+    font-size:.92rem;
+    transition:color .18s ease;
+  }
+  .nav-links a::after{
+    content:'';
+    position:absolute;
+    left:0;right:0;bottom:-4px;
+    height:2px;
+    border-radius:2px;
+    background:var(--brand);
+    transform:scaleX(0);
+    transform-origin:left;
+    transition:transform .22s cubic-bezier(.22,1,.36,1);
+  }
+  .nav-links a:hover{color:var(--brand);}
+  .nav-links a:hover::after{transform:scaleX(1);}
+
+  .nav-right{
+    display:flex;
+    align-items:center;
+    gap:12px;
+  }
+  .status-chip{
+    display:inline-flex;
+    align-items:center;
+    gap:7px;
+    font-size:.8rem;
+    font-weight:600;
+    color:var(--ink-2);
+    background:rgba(255,255,255,.9);
+    border:1px solid var(--line);
+    padding:6px 12px;
+    border-radius:999px;
+  }
+  .status-dot{
+    width:7px;height:7px;
+    border-radius:50%;
+    background:var(--ok);
+    box-shadow:0 0 0 0 rgba(5,150,105,.5);
+    animation:pulseDot 2.4s infinite;
+  }
+  @keyframes pulseDot{
+    0%{box-shadow:0 0 0 0 rgba(5,150,105,.45);}
+    70%{box-shadow:0 0 0 6px rgba(5,150,105,0);}
+    100%{box-shadow:0 0 0 0 rgba(5,150,105,0);}
+  }
+
+  .burger{
+    display:none;
+    flex-direction:column;
+    gap:5px;
+    cursor:pointer;
+    padding:4px;
+  }
+  .burger span{
+    width:22px;height:2px;
+    background:var(--ink);
+    border-radius:2px;
+    transition:transform .2s ease, opacity .2s ease;
+  }
+
+  /* BUTTONS */
+  .btn{
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    gap:8px;
+    padding:11px 20px;
+    border-radius:var(--radius-md);
+    font-weight:700;
+    font-size:.92rem;
+    cursor:pointer;
+    border:1px solid transparent;
+    transition:transform .18s cubic-bezier(.22,1,.36,1), background-color .18s ease, border-color .18s ease, box-shadow .2s ease, color .18s ease;
+    text-decoration:none;
+    font-family:inherit;
+    white-space:nowrap;
+  }
+  .btn:active:not(:disabled){transform:scale(.98);}
+  .btn-primary{
+    background:linear-gradient(135deg, var(--brand), #0277FF);
+    color:#fff;
+    box-shadow:0 6px 18px rgba(0,87,255,.24);
+  }
+  .btn-primary:hover:not(:disabled){
+    background:linear-gradient(135deg, var(--brand-hover), var(--brand));
+    transform:translateY(-1.5px);
+    box-shadow:0 10px 22px rgba(0,87,255,.32);
+  }
+  .btn-accent{
+    background:linear-gradient(135deg, var(--accent), #FB923C);
+    color:#fff;
+    box-shadow:0 6px 18px rgba(249,115,22,.25);
+  }
+  .btn-accent:hover:not(:disabled){
+    background:linear-gradient(135deg, var(--accent-hover), var(--accent));
+    transform:translateY(-1.5px);
+    box-shadow:0 10px 24px rgba(249,115,22,.34);
+  }
+  .btn-outline{
+    background:rgba(255,255,255,.92);
+    color:var(--ink);
+    border-color:var(--line-strong);
+  }
+  .btn-outline:hover:not(:disabled){
+    border-color:var(--brand);
+    color:var(--brand);
+    background:var(--brand-soft);
+    transform:translateY(-1px);
+  }
+
+  /* HERO & SEARCH */
+  .hero{
+    padding:106px 24px 48px;
+  }
+  .hero-container{
+    max-width:1180px;
+    margin:0 auto;
+  }
+  .hero-top{
+    text-align:center;
+    max-width:720px;
+    margin:0 auto 28px;
+  }
+  .eyebrow{
+    display:inline-block;
+    font-size:.76rem;
+    font-weight:700;
+    text-transform:uppercase;
+    letter-spacing:.08em;
+    color:var(--brand);
+    background:rgba(255,255,255,.92);
+    border:1px solid #C7DCFF;
+    padding:5px 14px;
+    border-radius:999px;
+    margin-bottom:14px;
+    box-shadow:var(--shadow-sm);
+  }
+  .hero h1{
+    font-size:clamp(2rem,4.2vw,3rem);
+    line-height:1.12;
+    font-weight:800;
+    letter-spacing:-.035em;
+    margin-bottom:12px;
+  }
+  .hero h1 span{
+    background:linear-gradient(120deg, var(--brand), #0284C7);
+    -webkit-background-clip:text;
+    background-clip:text;
+    color:transparent;
+  }
+  .hero p{
+    color:var(--muted);
+    font-size:1.02rem;
+  }
+
+  .search-card{
+    background:rgba(255,255,255,.95);
+    backdrop-filter:blur(12px);
+    border:1px solid var(--line);
+    border-radius:var(--radius-xl);
+    box-shadow:var(--shadow-lg);
+    padding:24px 26px 26px;
+    transition:box-shadow .25s ease, border-color .25s ease;
+  }
+  .search-card:hover{
+    border-color:#D6E4F5;
+  }
+  .mode-bar{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:14px;
+    flex-wrap:wrap;
+    padding-bottom:18px;
+    margin-bottom:18px;
+    border-bottom:1px solid var(--line);
+  }
+  .segmented{
+    display:inline-flex;
+    background:var(--surface-alt);
+    padding:4px;
+    border-radius:var(--radius-md);
+    border:1px solid var(--line);
+    flex-wrap:wrap;
+    gap:2px;
+  }
+  .segmented label{
+    cursor:pointer;
+    padding:8px 16px;
+    border-radius:9px;
+    font-size:.88rem;
+    font-weight:600;
+    color:var(--muted);
+    transition:all .18s ease;
+    user-select:none;
+  }
+  .segmented input{display:none;}
+  .segmented label:has(input:checked){
+    background:var(--surface);
+    color:var(--brand);
+    box-shadow:var(--shadow-sm);
+  }
+  .mode-hint{
+    font-size:.82rem;
+    color:var(--muted);
+    font-weight:500;
+  }
+
+  /* FAMILY WORKSPACE */
+  .family-box{
+    display:none;
+    background:var(--surface-alt);
+    border:1px solid #C7DCFF;
+    border-radius:var(--radius-lg);
+    padding:16px 18px;
+    margin-bottom:18px;
+  }
+  .family-box.show{
+    display:block;
+    animation:popScale .24s cubic-bezier(.22,1,.36,1);
+  }
+  .family-controls{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:12px;
+    flex-wrap:wrap;
+  }
+  .family-join{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    flex-wrap:wrap;
+  }
+  .family-join label{
+    font-size:.85rem;
+    font-weight:700;
+    color:var(--ink-2);
+  }
+  .family-join input{
+    height:40px;
+    width:155px;
+    padding:0 12px;
+    border:1.5px solid var(--line-strong);
+    border-radius:10px;
+    font-size:.96rem;
+    font-weight:800;
+    background:var(--surface);
+    color:var(--ink);
+    font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    letter-spacing:.14em;
+    transition:border-color .16s ease, box-shadow .16s ease;
+  }
+  .family-join input:focus{
+    outline:none;
+    border-color:var(--brand);
+    box-shadow:0 0 0 3px rgba(0,87,255,.12);
+  }
+  .family-join input.invalid{
+    border-color:var(--err);
+    box-shadow:0 0 0 3px rgba(220,38,38,.12);
+  }
+  .family-err{
+    font-size:.82rem;
+    font-weight:600;
+    color:var(--err);
+  }
+  .family-active-bar{
+    display:none;
+    margin-top:14px;
+    padding-top:14px;
+    border-top:1px dashed var(--line-strong);
+    align-items:center;
+    justify-content:space-between;
+    gap:12px;
+    flex-wrap:wrap;
+  }
+  .family-active-bar.show{
+    display:flex;
+    animation:fadeUp .24s ease;
+  }
+  .family-summary{
+    font-size:.88rem;
+    font-weight:600;
+    color:var(--ink);
+  }
+  .code-badge-group{
+    display:inline-flex;
+    align-items:center;
+    gap:8px;
+    background:var(--surface);
+    border:1px solid #BFDBFE;
+    padding:5px 8px 5px 12px;
+    border-radius:10px;
+  }
+  .code-value{
+    font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size:.96rem;
+    font-weight:800;
+    color:var(--brand);
+    letter-spacing:.12em;
+  }
+  .copy-btn{
+    padding:5px 10px;
+    font-size:.78rem;
+    font-weight:700;
+    border-radius:7px;
+    border:1px solid var(--line-strong);
+    background:var(--surface-alt);
+    color:var(--ink);
+    cursor:pointer;
+    font-family:inherit;
+    transition:all .15s ease;
+  }
+  .copy-btn:hover{
+    border-color:var(--brand);
+    color:var(--brand);
+    background:var(--brand-soft);
+  }
+
+  /* FORM GRID */
+  .form-grid{
+    display:grid;
+    grid-template-columns:1.25fr auto 1.25fr 1fr 1fr 1.15fr;
+    gap:10px;
+    align-items:end;
+  }
+  .form-grid.oneway{
+    grid-template-columns:1.35fr auto 1.35fr 1.1fr 1.2fr;
+  }
+  .field{
+    display:flex;
+    flex-direction:column;
+    gap:6px;
+    position:relative;
+  }
+  .field label{
+    font-size:.72rem;
+    font-weight:700;
+    color:var(--muted);
+    text-transform:uppercase;
+    letter-spacing:.06em;
+    padding-left:2px;
+  }
+  .input-wrap{
+    position:relative;
+    display:flex;
+    align-items:center;
+  }
+  .field input[type="text"]{
+    width:100%;
+    height:50px;
+    padding:0 50px 0 14px;
+    border:1.5px solid var(--line);
+    border-radius:var(--radius-md);
+    font-size:.96rem;
+    font-weight:600;
+    color:var(--ink);
+    background:var(--surface-alt);
+    transition:all .16s ease;
+    font-family:inherit;
+  }
+  .field input[type="text"]:hover:not([readonly]){
+    border-color:var(--line-strong);
+    background:var(--surface);
+  }
+  .field input[type="text"]:focus{
+    outline:none;
+    border-color:var(--brand);
+    background:var(--surface);
+    box-shadow:0 0 0 3px rgba(0,87,255,.12);
+  }
+  .field input[type="text"]:read-only,
+  .locked-box{
+    background:#EEF2F6 !important;
+    color:#475569 !important;
+    cursor:not-allowed !important;
+    border-color:#CBD5E1 !important;
+  }
+  .iata-pill{
+    position:absolute;
+    right:11px;
+    font-size:.74rem;
+    font-weight:800;
+    color:var(--ink-2);
+    background:#E2E8F0;
+    padding:2px 7px;
+    border-radius:6px;
+    pointer-events:none;
+  }
+
+  .swap-btn{
+    width:38px;
+    height:50px;
+    border-radius:11px;
+    border:1.5px solid var(--line);
+    background:var(--surface);
+    color:var(--brand);
+    font-size:.82rem;
+    font-weight:800;
+    cursor:pointer;
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    transition:all .18s ease;
+    font-family:inherit;
+  }
+  .swap-btn:hover:not(:disabled){
+    background:var(--brand-soft);
+    border-color:var(--brand);
+    transform:scale(1.04);
+  }
+  .swap-btn:disabled{
+    opacity:.45;
+    cursor:not-allowed;
+  }
+
+  .city-dropdown{
+    position:absolute;
+    top:100%;left:0;right:0;
+    margin-top:6px;
+    background:var(--surface);
+    border:1.5px solid var(--brand);
+    border-radius:14px;
+    box-shadow:var(--shadow-lg);
+    max-height:240px;
+    overflow-y:auto;
+    z-index:90;
+    display:none;
+  }
+  .city-dropdown.show{
+    display:block;
+    animation:popScale .16s ease;
+  }
+  .city-item{
+    padding:10px 14px;
+    cursor:pointer;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    font-size:.92rem;
+    border-bottom:1px solid #F1F5F9;
+    transition:background .12s ease;
+  }
+  .city-item:last-child{border-bottom:none;}
+  .city-item:hover,.city-item.active{
+    background:var(--brand-soft);
+    color:var(--brand);
+    font-weight:600;
+  }
+  .city-item small{
+    font-weight:700;
+    color:var(--muted);
+    font-size:.76rem;
+  }
+
+  /* DATE & PAX */
+  .date-wrap,.pax-wrap{position:relative;}
+  .picker-box{
+    height:50px;
+    padding:0 13px;
+    border:1.5px solid var(--line);
+    border-radius:var(--radius-md);
+    background:var(--surface-alt);
+    cursor:pointer;
+    transition:all .16s ease;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:8px;
+    user-select:none;
+  }
+  .picker-box:hover:not(.locked){
+    border-color:var(--line-strong);
+    background:var(--surface);
+  }
+  .picker-box.active{
+    border-color:var(--brand);
+    background:var(--surface);
+    box-shadow:0 0 0 3px rgba(0,87,255,.12);
+  }
+  .picker-lines{
+    display:flex;
+    flex-direction:column;
+    line-height:1.15;
+    min-width:0;
+  }
+  .picker-main{
+    font-size:.93rem;
+    font-weight:600;
+    color:var(--ink);
+    white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
+  }
+  .picker-box.placeholder .picker-main{
+    color:#94A3B8;
+    font-weight:500;
+  }
+  .picker-sub{
+    font-size:.72rem;
+    color:var(--muted);
+  }
+  .picker-tag{
+    font-size:.72rem;
+    font-weight:700;
+    color:var(--brand);
+    background:var(--brand-soft);
+    padding:3px 7px;
+    border-radius:6px;
+    flex-shrink:0;
+  }
+
+  .calendar-popup{
+    position:absolute;
+    top:100%;left:0;
+    margin-top:8px;
+    background:var(--surface);
+    border:1.5px solid var(--line-strong);
+    border-radius:16px;
+    box-shadow:var(--shadow-lg);
+    padding:16px;
+    z-index:130;
+    width:292px;
+    display:none;
+  }
+  .calendar-popup.show{
+    display:block;
+    animation:popScale .16s ease;
+  }
+  .cal-header{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    margin-bottom:10px;
+  }
+  .cal-header button{
+    width:30px;height:30px;
+    border-radius:8px;
+    border:1px solid var(--line);
+    background:var(--surface-alt);
+    color:var(--ink);
+    font-weight:700;
+    cursor:pointer;
+    transition:all .14s ease;
+  }
+  .cal-header button:hover{
+    border-color:var(--brand);
+    color:var(--brand);
+    background:var(--brand-soft);
+  }
+  .cal-month{font-weight:700;font-size:.94rem;}
+  .cal-weekdays,.cal-days{
+    display:grid;
+    grid-template-columns:repeat(7,1fr);
+    gap:2px;
+  }
+  .cal-weekdays span{
+    text-align:center;
+    font-size:.72rem;
+    font-weight:700;
+    color:var(--muted);
+    padding:4px 0;
+  }
+  .cal-day{
+    aspect-ratio:1;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    border-radius:8px;
+    font-size:.84rem;
+    cursor:pointer;
+    transition:background .14s ease, transform .12s ease;
+  }
+  .cal-day:hover:not(.disabled):not(.empty){
+    background:var(--brand-soft);
+    color:var(--brand);
+    font-weight:600;
+    transform:scale(1.06);
+  }
+  .cal-day.disabled{color:#CBD5E1;cursor:not-allowed;}
+  .cal-day.empty{cursor:default;}
+  .cal-day.today{border:1px solid var(--brand);font-weight:700;color:var(--brand);}
+  .cal-day.selected{background:var(--brand) !important;color:#fff !important;font-weight:700;}
+
+  .pax-popup{
+    position:absolute;
+    top:100%;right:0;
+    margin-top:8px;
+    background:var(--surface);
+    border:1.5px solid var(--line-strong);
+    border-radius:16px;
+    box-shadow:var(--shadow-lg);
+    padding:18px;
+    z-index:200;
+    width:324px;
+    display:none;
+  }
+  .pax-popup.show{
+    display:block;
+    animation:popScale .16s ease;
+  }
+  .pax-popup h4{font-size:.92rem;font-weight:700;margin-bottom:8px;}
+  .pax-row{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding:9px 0;
+    border-bottom:1px solid #F1F5F9;
+  }
+  .pax-row:last-of-type{border-bottom:none;}
+  .pax-type{font-size:.9rem;font-weight:600;display:block;}
+  .pax-age{font-size:.74rem;color:var(--muted);}
+  .pax-controls{display:flex;align-items:center;gap:10px;}
+  .pax-btn{
+    width:30px;height:30px;
+    border-radius:50%;
+    border:1px solid var(--line-strong);
+    background:var(--surface-alt);
+    color:var(--ink);
+    font-size:1.05rem;
+    font-weight:700;
+    cursor:pointer;
+    transition:all .14s ease;
+  }
+  .pax-btn:hover:not(:disabled){transform:scale(1.08);}
+  .pax-btn.plus{
+    background:var(--brand);
+    border-color:var(--brand);
+    color:#fff;
+  }
+  .pax-btn:disabled{opacity:.38;cursor:not-allowed;}
+  .pax-num{min-width:18px;text-align:center;font-weight:700;font-size:.92rem;}
+  .pax-class-section{
+    margin-top:12px;
+    padding-top:12px;
+    border-top:1px solid #F1F5F9;
+  }
+  .pax-class-grid{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:8px;
+    margin-top:8px;
+  }
+  .pax-chip{
+    border:1.5px solid var(--line);
+    border-radius:9px;
+    padding:7px 10px;
+    text-align:center;
+    font-size:.84rem;
+    font-weight:600;
+    cursor:pointer;
+    transition:all .14s ease;
+  }
+  .pax-chip input{display:none;}
+  .pax-chip:has(input:checked){
+    border-color:var(--brand);
+    background:var(--brand-soft);
+    color:var(--brand);
+  }
+
+  .submit-bar{
+    margin-top:18px;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:16px;
+    flex-wrap:wrap;
+  }
+  .submit-note{
+    font-size:.84rem;
+    color:var(--muted);
+  }
+  .search-btn{
+    min-width:220px;
+    height:50px;
+    font-size:.98rem;
+  }
+
+  /* RESULTS */
+  #flightsPanel{
+    display:none;
+    padding:16px 24px 68px;
+  }
+  #flightsPanel.show{
+    display:block;
+    animation:fadeUp .35s cubic-bezier(.22,1,.36,1);
+  }
+  .results-wrap{
+    max-width:1180px;
+    margin:0 auto;
+  }
+
+  .fare-strip{
+    background:rgba(255,255,255,.95);
+    border:1px solid var(--line);
+    border-radius:var(--radius-lg);
+    padding:14px 18px;
+    margin-bottom:16px;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:12px;
+    flex-wrap:wrap;
+    box-shadow:var(--shadow-sm);
+  }
+  .fare-strip-label{
+    font-size:.82rem;
+    font-weight:700;
+    color:var(--muted);
+  }
+  .fare-days{
+    display:flex;
+    gap:8px;
+    flex-wrap:wrap;
+  }
+  .fare-day-btn{
+    padding:8px 13px;
+    border-radius:10px;
+    border:1.5px solid var(--line);
+    background:var(--surface-alt);
+    cursor:pointer;
+    text-align:center;
+    font-family:inherit;
+    transition:all .16s ease;
+  }
+  .fare-day-btn:hover{
+    border-color:var(--brand);
+    background:var(--surface);
+    transform:translateY(-1px);
+  }
+  .fare-day-btn.active{
+    border-color:var(--brand);
+    background:var(--brand-soft);
+  }
+  .fare-day-btn .fd-date{display:block;font-size:.75rem;color:var(--muted);font-weight:600;}
+  .fare-day-btn .fd-price{display:block;font-size:.88rem;font-weight:800;color:var(--ink);}
+  .fare-day-btn.active .fd-price{color:var(--brand);}
+
+  .results-head{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:14px;
+    flex-wrap:wrap;
+    margin-bottom:16px;
+  }
+  .results-head h2{
+    font-size:1.3rem;
+    font-weight:800;
+    letter-spacing:-.02em;
+  }
+  .results-head p{
+    font-size:.86rem;
+    color:var(--muted);
+  }
+  .sort-group{
+    display:flex;
+    gap:8px;
+    flex-wrap:wrap;
+  }
+  .sort-btn{
+    padding:7px 14px;
+    border-radius:999px;
+    border:1.5px solid var(--line);
+    background:rgba(255,255,255,.92);
+    font-size:.83rem;
+    font-weight:600;
+    color:var(--ink-2);
+    cursor:pointer;
+    font-family:inherit;
+    transition:all .16s ease;
+  }
+  .sort-btn:hover{border-color:var(--line-strong);}
+  .sort-btn.active{
+    background:var(--brand);
+    border-color:var(--brand);
+    color:#fff;
+  }
+
+  .tickets-list{
+    display:flex;
+    flex-direction:column;
+    gap:12px;
+  }
+  .ticket-card{
+    background:rgba(255,255,255,.96);
+    border:1.5px solid var(--line);
+    border-radius:var(--radius-lg);
+    padding:20px 24px;
+    display:grid;
+    grid-template-columns:1fr 236px;
+    gap:22px;
+    align-items:center;
+    box-shadow:var(--shadow-sm);
+    transition:transform .2s cubic-bezier(.22,1,.36,1), box-shadow .2s ease, border-color .2s ease;
+    animation:fadeUp .32s cubic-bezier(.22,1,.36,1) both;
+  }
+  .ticket-card:nth-child(2){animation-delay:.04s;}
+  .ticket-card:nth-child(3){animation-delay:.08s;}
+  .ticket-card:nth-child(4){animation-delay:.12s;}
+  .ticket-card:hover{
+    border-color:#93C5FD;
+    box-shadow:var(--shadow-md);
+    transform:translateY(-2px);
+  }
+  .ticket-card.selected{
+    border-color:var(--brand);
+    box-shadow:0 0 0 3px rgba(0,87,255,.12), var(--shadow-md);
+  }
+
+  .ticket-tags{
+    display:flex;
+    gap:8px;
+    flex-wrap:wrap;
+    margin-bottom:12px;
+  }
+  .tag{
+    font-size:.72rem;
+    font-weight:700;
+    padding:4px 9px;
+    border-radius:6px;
+  }
+  .tag-ok{background:var(--ok-soft);color:var(--ok);}
+  .tag-warn{background:var(--warn-soft);color:var(--warn);}
+  .tag-info{background:var(--brand-soft);color:var(--brand);}
+  .tag-err{background:var(--err-soft);color:var(--err);}
+
+  .leg{
+    display:grid;
+    grid-template-columns:156px 1fr;
+    gap:16px;
+    align-items:center;
+    padding:8px 0;
+  }
+  .leg + .leg{
+    border-top:1px dashed var(--line);
+    margin-top:8px;
+    padding-top:14px;
+  }
+  .carrier{
+    display:flex;
+    align-items:center;
+    gap:10px;
+  }
+  .carrier-code{
+    width:36px;height:36px;
+    border-radius:9px;
+    color:#fff;
+    font-size:.8rem;
+    font-weight:800;
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    flex-shrink:0;
+  }
+  .carrier-name{font-size:.9rem;font-weight:700;line-height:1.2;}
+  .carrier-sub{font-size:.75rem;color:var(--muted);}
+
+  .flight-path{
+    display:grid;
+    grid-template-columns:auto 1fr auto;
+    gap:16px;
+    align-items:center;
+  }
+  .point-time{font-size:1.28rem;font-weight:800;line-height:1.1;}
+  .point-meta{font-size:.8rem;color:var(--muted);}
+  .point.right{text-align:right;}
+
+  .path-mid{text-align:center;}
+  .path-dur{font-size:.76rem;font-weight:600;color:var(--muted);margin-bottom:5px;}
+  .path-bar{
+    height:2px;
+    background:var(--line-strong);
+    position:relative;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+  }
+  .path-bar::before,.path-bar::after{
+    content:'';
+    width:7px;height:7px;
+    border-radius:50%;
+    background:var(--brand);
+  }
+  .path-kind{font-size:.73rem;font-weight:700;color:var(--ok);margin-top:5px;}
+
+  .ticket-side{
+    border-left:1px solid var(--line);
+    padding-left:22px;
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+  }
+  .ticket-price{
+    font-size:1.58rem;
+    font-weight:800;
+    line-height:1.1;
+    color:var(--ink);
+  }
+  .ticket-sub{
+    font-size:.78rem;
+    color:var(--muted);
+  }
+
+  /* CHECKOUT */
+  #checkoutBox{
+    display:none;
+    margin-top:20px;
+    background:rgba(255,255,255,.97);
+    border:1.5px solid #BFDBFE;
+    border-radius:var(--radius-xl);
+    box-shadow:var(--shadow-lg);
+    padding:26px 28px;
+  }
+  #checkoutBox.show{
+    display:block;
+    animation:popScale .28s cubic-bezier(.22,1,.36,1);
+  }
+  .checkout-top{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:12px;
+    flex-wrap:wrap;
+    padding-bottom:16px;
+    margin-bottom:20px;
+    border-bottom:1px solid var(--line);
+  }
+  .checkout-top h3{font-size:1.22rem;font-weight:800;}
+  .flight-pill{
+    font-size:.82rem;
+    font-weight:700;
+    color:var(--brand);
+    background:var(--brand-soft);
+    padding:6px 13px;
+    border-radius:999px;
+  }
+
+  .checkout-layout{
+    display:grid;
+    grid-template-columns:1.35fr 1fr;
+    gap:24px;
+    align-items:start;
+  }
+  .panel-card{
+    background:var(--surface-alt);
+    border:1px solid var(--line);
+    border-radius:var(--radius-lg);
+    padding:18px;
+    margin-bottom:16px;
+  }
+  .panel-head{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:10px;
+    margin-bottom:12px;
+  }
+  .panel-head h4{font-size:.98rem;font-weight:700;}
+  .panel-meta{font-size:.8rem;color:var(--muted);font-weight:600;}
+
+  .bag-options{
+    display:flex;
+    gap:8px;
+    flex-wrap:wrap;
+  }
+  .bag-btn{
+    padding:8px 14px;
+    border-radius:9px;
+    border:1.5px solid var(--line);
+    background:var(--surface);
+    font-size:.84rem;
+    font-weight:700;
+    color:var(--ink-2);
+    cursor:pointer;
+    font-family:inherit;
+    transition:all .15s ease;
+  }
+  .bag-btn:hover{border-color:var(--brand);transform:translateY(-1px);}
+  .bag-btn.active{
+    border-color:var(--brand);
+    background:var(--brand-soft);
+    color:var(--brand);
+  }
+  .bag-custom{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    margin-top:12px;
+    font-size:.86rem;
+    color:var(--muted);
+  }
+  .bag-input{
+    width:82px;
+    padding:8px 10px;
+    border:1.5px solid var(--line-strong);
+    border-radius:9px;
+    font-weight:700;
+    color:var(--ink);
+    background:var(--surface);
+    font-family:inherit;
+  }
+
+  .pax-form-card{
+    background:var(--surface-alt);
+    border:1px solid var(--line);
+    border-radius:var(--radius-lg);
+    padding:18px;
+  }
+  .pax-form-card > h4{
+    font-size:.98rem;
+    font-weight:700;
+    margin-bottom:14px;
+  }
+  .pax-entry{
+    background:var(--surface);
+    border:1px solid var(--line);
+    border-radius:14px;
+    padding:14px 16px;
+    margin-bottom:12px;
+  }
+  .pax-entry-title{
+    font-size:.84rem;
+    font-weight:800;
+    color:var(--brand);
+    margin-bottom:10px;
+  }
+  .input-row{
+    display:flex;
+    flex-direction:column;
+    gap:5px;
+    margin-bottom:12px;
+  }
+  .input-row:last-child{margin-bottom:0;}
+  .input-row label{
+    font-size:.72rem;
+    font-weight:700;
+    color:var(--muted);
+    text-transform:uppercase;
+    letter-spacing:.05em;
+  }
+  .input-row input{
+    height:44px;
+    padding:0 13px;
+    border:1.5px solid var(--line);
+    border-radius:10px;
+    font-size:.94rem;
+    color:var(--ink);
+    background:var(--surface-alt);
+    font-family:inherit;
+    transition:all .15s ease;
+  }
+  .input-row input:focus{
+    outline:none;
+    border-color:var(--brand);
+    background:var(--surface);
+    box-shadow:0 0 0 3px rgba(0,87,255,.1);
+  }
+  .field-error{
+    font-size:.78rem;
+    font-weight:600;
+    color:var(--err);
+  }
+
+  .receipt-card{
+    position:sticky;
+    top:86px;
+    background:var(--surface-alt);
+    border:1px solid var(--line);
+    border-radius:var(--radius-lg);
+    padding:20px;
+  }
+  .receipt-card h4{
+    font-size:.98rem;
+    font-weight:700;
+    margin-bottom:14px;
+  }
+  .receipt-row{
+    display:flex;
+    justify-content:space-between;
+    gap:12px;
+    font-size:.88rem;
+    color:var(--muted);
+    margin-bottom:9px;
+  }
+  .receipt-row b{
+    color:var(--ink);
+    text-align:right;
+  }
+  .receipt-total{
+    border-top:1.5px dashed var(--line-strong);
+    margin-top:14px;
+    padding-top:14px;
+    display:flex;
+    justify-content:space-between;
+    align-items:baseline;
+  }
+  .receipt-total span{font-weight:700;font-size:.95rem;}
+  .receipt-total strong{font-size:1.45rem;font-weight:800;color:var(--brand);}
+
+  /* PAYMENT */
+  #flyPay{
+    display:none;
+    background:var(--surface-alt);
+    border:1px solid var(--line);
+    border-radius:var(--radius-lg);
+    padding:24px;
+    text-align:center;
+  }
+  #flyPay.show{
+    display:block;
+    animation:popScale .22s ease;
+  }
+  .pay-wait{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:10px;
+    color:var(--muted);
+    font-size:.92rem;
+    margin-bottom:14px;
+  }
+  .spinner{
+    width:34px;height:34px;
+    border:3px solid #DBEAFE;
+    border-top-color:var(--brand);
+    border-radius:50%;
+    animation:spin .9s linear infinite;
+  }
+  @keyframes spin{to{transform:rotate(360deg);}}
+  .pay-box{
+    max-width:460px;
+    margin:0 auto 16px;
+    text-align:left;
+    background:var(--surface);
+    border:1px solid var(--line);
+    border-radius:12px;
+    padding:14px 16px;
+    font-size:.88rem;
+    color:var(--muted);
+    display:none;
+  }
+  .pay-box b{color:var(--ink);}
+  .pay-sum{color:var(--brand);font-size:1.15rem;font-weight:800;}
+  .qr-preview{
+    display:none;
+    max-width:260px;
+    width:100%;
+    border-radius:14px;
+    margin:14px auto 18px;
+    border:2px solid var(--brand);
+    animation:popScale .24s ease;
+  }
+  .pay-buttons{
+    display:flex;
+    gap:10px;
+    justify-content:center;
+    flex-wrap:wrap;
+  }
+  .pay-done:disabled{
+    background:#CBD5E1 !important;
+    border-color:#CBD5E1 !important;
+    color:#fff !important;
+    box-shadow:none !important;
+    cursor:not-allowed !important;
+    transform:none !important;
+  }
+  .pay-err{
+    color:var(--err);
+    font-size:.86rem;
+    font-weight:600;
+    margin-top:10px;
+    display:none;
+  }
+  .pay-err.show{display:block;}
+
+  /* MODAL */
+  .modal-backdrop{
+    display:none;
+    position:fixed;
+    inset:0;
+    z-index:2000;
+    background:rgba(15,23,42,.55);
+    backdrop-filter:blur(5px);
+    align-items:center;
+    justify-content:center;
+    padding:20px;
+  }
+  .modal-backdrop.show{display:flex;}
+  .modal-backdrop.show .modal-card{animation:popScale .22s cubic-bezier(.22,1,.36,1);}
+  .modal-card{
+    background:var(--surface);
+    border-radius:var(--radius-xl);
+    max-width:470px;
+    width:100%;
+    overflow:hidden;
+    box-shadow:var(--shadow-lg);
+  }
+  .modal-head{
+    background:linear-gradient(135deg, var(--brand), #0284C7);
+    color:#fff;
+    padding:20px 24px;
+  }
+  .modal-head span{font-size:.78rem;opacity:.88;display:block;margin-bottom:3px;}
+  .modal-head h3{font-size:1.22rem;font-weight:800;}
+  .modal-body{padding:22px 24px;font-size:.9rem;}
+  .pnr-box{
+    background:var(--surface-alt);
+    border:1.5px dashed #93C5FD;
+    border-radius:11px;
+    padding:10px 14px;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:14px;
+  }
+  .pnr-box strong{
+    font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size:1.1rem;
+    color:var(--brand);
+    letter-spacing:.12em;
+  }
+  .modal-line{
+    display:flex;
+    justify-content:space-between;
+    gap:12px;
+    padding:7px 0;
+    border-bottom:1px solid #F1F5F9;
+  }
+  .modal-line:last-child{border-bottom:none;}
+
+  /* FEATURES & FOOTER */
+  .features{
+    padding:64px 24px;
+    background:rgba(255,255,255,.92);
+    backdrop-filter:blur(10px);
+    border-top:1px solid var(--line);
+  }
+  .section-wrap{max-width:1180px;margin:0 auto;}
+  .section-title h2{
+    font-size:1.55rem;
+    font-weight:800;
+    letter-spacing:-.025em;
+    margin-bottom:4px;
+  }
+  .section-title p{color:var(--muted);font-size:.94rem;}
+  .feat-grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(240px,1fr));
+    gap:18px;
+    margin-top:24px;
+  }
+  .feat-item{
+    background:var(--surface-alt);
+    border:1px solid var(--line);
+    border-radius:var(--radius-lg);
+    padding:22px;
+    transition:transform .2s cubic-bezier(.22,1,.36,1), box-shadow .2s ease, border-color .2s ease;
+  }
+  .feat-item:hover{
+    transform:translateY(-3px);
+    box-shadow:var(--shadow-md);
+    border-color:#C7DCFF;
+  }
+  .feat-num{
+    display:inline-block;
+    font-size:.74rem;
+    font-weight:800;
+    color:var(--brand);
+    background:var(--brand-soft);
+    padding:3px 9px;
+    border-radius:6px;
+    margin-bottom:12px;
+  }
+  .feat-item h3{font-size:1rem;font-weight:700;margin-bottom:6px;}
+  .feat-item p{font-size:.88rem;color:var(--muted);}
+
+  footer{
+    background:#0B1220;
+    color:#94A3B8;
+    padding:40px 24px 96px;
+    font-size:.88rem;
+  }
+  .footer-top{
+    max-width:1180px;
+    margin:0 auto;
+    display:flex;
+    justify-content:space-between;
+    gap:24px;
+    flex-wrap:wrap;
+    padding-bottom:22px;
+    border-bottom:1px solid rgba(255,255,255,.08);
+  }
+  .footer-bottom{
+    max-width:1180px;
+    margin:16px auto 0;
+    text-align:center;
+    font-size:.8rem;
+  }
+
+  /* COOKIE BANNER */
+  .cookie-banner{
+    position:fixed;
+    left:20px;
+    right:20px;
+    bottom:20px;
+    z-index:1800;
+    display:none;
+    justify-content:center;
+    pointer-events:none;
+  }
+  .cookie-banner.show{
+    display:flex;
+    animation:toastSlideUp .34s cubic-bezier(.22,1,.36,1) both;
+  }
+  .cookie-banner.hiding{
+    opacity:0;
+    transform:translateY(14px);
+    transition:opacity .22s ease, transform .22s ease;
+  }
+  .cookie-card{
+    pointer-events:auto;
+    max-width:680px;
+    width:100%;
+    background:rgba(255,255,255,.97);
+    backdrop-filter:blur(16px);
+    border:1.5px solid #C7DCFF;
+    border-radius:18px;
+    box-shadow:0 20px 44px rgba(15,23,42,.16);
+    padding:16px 20px;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:18px;
+    flex-wrap:wrap;
+  }
+  .cookie-copy{
+    flex:1 1 320px;
+    min-width:220px;
+  }
+  .cookie-title{
+    font-size:.9rem;
+    font-weight:800;
+    color:var(--ink);
+    margin-bottom:2px;
+  }
+  .cookie-text{
+    font-size:.83rem;
+    color:var(--muted);
+    line-height:1.45;
+  }
+
+  @media(prefers-reduced-motion:reduce){
+    *,*::before,*::after{
+      animation-duration:.01ms !important;
+      animation-iteration-count:1 !important;
+      transition-duration:.01ms !important;
+      scroll-behavior:auto !important;
+    }
+  }
+
+  @media(max-width:1000px){
+    .form-grid,.form-grid.oneway{grid-template-columns:1fr 1fr;}
+    .swap-btn{display:none;}
+    .ticket-card{grid-template-columns:1fr;}
+    .ticket-side{
+      border-left:none;
+      border-top:1px solid var(--line);
+      padding-left:0;
+      padding-top:14px;
+      flex-direction:row;
+      align-items:center;
+      justify-content:space-between;
+    }
+    .checkout-layout{grid-template-columns:1fr;}
+    .receipt-card{position:static;}
+  }
+  @media(max-width:740px){
+    .nav-links{
+      position:fixed;
+      top:62px;right:-100%;
+      flex-direction:column;
+      background:var(--surface);
+      padding:20px;
+      border-radius:16px;
+      border:1px solid var(--line);
+      box-shadow:var(--shadow-lg);
+      gap:14px;
+      width:200px;
+      transition:right .22s ease;
+    }
+    .nav-links.open{right:18px;}
+    .burger{display:flex;}
+    .status-chip{display:none;}
+    .form-grid,.form-grid.oneway{grid-template-columns:1fr;}
+    .leg{grid-template-columns:1fr;gap:8px;}
+    .search-card,#checkoutBox{padding:20px 16px;}
+    .cookie-card{padding:14px 16px;}
+    .cookie-btn{width:100%;}
+  }
+</style>
+</head>
+<body>
+
+<div class="bg-canvas" aria-hidden="true">
+  <div class="orb orb-1"></div>
+  <div class="orb orb-2"></div>
+  <div class="orb orb-3"></div>
+</div>
+<div class="bg-grid" aria-hidden="true"></div>
+<svg class="bg-routes" viewBox="0 0 1440 900" fill="none" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <path class="route-path" d="M-60 240 C 310 110, 620 420, 1020 190 S 1340 90, 1520 210" stroke="rgba(0, 87, 255, 0.14)" stroke-width="1.5"/>
+  <path class="route-path" d="M-80 620 C 340 470, 690 760, 1110 510 S 1360 440, 1540 560" stroke="rgba(14, 165, 233, 0.15)" stroke-width="1.5"/>
+  <circle cx="310" cy="175" r="3.5" fill="rgba(0, 87, 255, 0.24)"/>
+  <circle cx="1020" cy="190" r="3.5" fill="rgba(0, 87, 255, 0.24)"/>
+  <circle cx="690" cy="635" r="3.5" fill="rgba(14, 165, 233, 0.28)"/>
+</svg>
+
+<header>
+  <nav class="nav">
+    <a href="#home" class="logo">
+      <span class="logo-mark">FL</span>
+      Flyora
+    </a>
+    <ul class="nav-links" id="navLinks">
+      <li><a href="#home">Поиск рейсов</a></li>
+      <li><a href="#features">Преимущества</a></li>
+    </ul>
+    <div class="nav-right">
+      <span class="status-chip"><span class="status-dot"></span>RUB • Без комиссии</span>
+      <div class="burger" id="burger" aria-label="Меню"><span></span><span></span><span></span></div>
+    </div>
+  </nav>
+</header>
+
+<section class="hero" id="home">
+  <div class="hero-container">
+    <div class="hero-top anim-hero">
+      <div class="eyebrow">Авиабилеты по России</div>
+      <h1>Покупайте авиабилеты <span>быстро и выгодно</span></h1>
+      <p>Подбирайте рейсы, управляйте групповыми перелётами и оформляйте билеты с оплатой по QR-коду.</p>
+    </div>
+
+    <div class="search-card anim-card">
+      <div class="mode-bar">
+        <div class="segmented">
+          <label><input type="radio" name="trip" value="roundtrip" checked> Туда и обратно</label>
+          <label><input type="radio" name="trip" value="oneway"> В одну сторону</label>
+          <label><input type="radio" name="trip" value="family"> Семейный полёт</label>
+        </div>
+        <div class="mode-hint" id="modeHint">Выберите направление и даты поездки</div>
+      </div>
+
+      <div class="family-box" id="familyPanel">
+        <div class="family-controls">
+          <div class="family-join">
+            <label for="familyJoinCode">Подключиться по коду:</label>
+            <input type="text" id="familyJoinCode" placeholder="0000000" maxlength="7" inputmode="numeric" autocomplete="off">
+            <button type="button" class="btn btn-primary" id="joinFamilyBtn" style="height:40px;padding:0 16px;">Войти</button>
+            <span class="family-err" id="familyCodeErr"></span>
+          </div>
+
+          <button type="button" class="btn btn-outline" id="createFamilyBtn" style="height:40px;padding:0 16px;">
+            Создать свой семейный полёт
+          </button>
+        </div>
+
+        <div class="family-active-bar" id="familyRoomBadge">
+          <span class="family-summary" id="familyRoomText">Семейный полёт активен</span>
+          <div class="code-badge-group">
+            <span class="code-value" id="familyCodeDisplay"></span>
+            <button type="button" class="copy-btn" id="copyFamilyCodeBtn">Копировать</button>
+          </div>
+        </div>
+      </div>
+
+      <form id="searchForm">
+        <div class="form-grid" id="formGrid">
+          <div class="field">
+            <label for="from">Откуда</label>
+            <div class="input-wrap">
+              <input type="text" id="from" placeholder="Город вылета" value="Москва" autocomplete="off" required>
+              <span class="iata-pill" id="fromCode">MOW</span>
+            </div>
+            <div class="city-dropdown" id="fromDropdown"></div>
+          </div>
+
+          <button type="button" class="swap-btn" id="swapCitiesBtn" title="Поменять города местами">
+            &lt;=&gt;
+          </button>
+
+          <div class="field">
+            <label for="to">Куда</label>
+            <div class="input-wrap">
+              <input type="text" id="to" placeholder="Город прибытия" value="Сочи" autocomplete="off" required>
+              <span class="iata-pill" id="toCode">AER</span>
+            </div>
+            <div class="city-dropdown" id="toDropdown"></div>
+          </div>
+
+          <div class="field">
+            <label>Когда</label>
+            <div class="date-wrap">
+              <div class="picker-box placeholder" id="dateDisplay" tabindex="0">
+                <div class="picker-lines">
+                  <span class="picker-main" id="dateText">Выберите дату</span>
+                  <span class="picker-sub" id="dateWeekday">Туда</span>
+                </div>
+                <span class="picker-tag">Туда</span>
+              </div>
+              <input type="hidden" id="date" required>
+              <div class="calendar-popup" id="dateCalendar"></div>
+            </div>
+          </div>
+
+          <div class="field" id="returnField">
+            <label>Обратно</label>
+            <div class="date-wrap">
+              <div class="picker-box placeholder" id="returnDisplay" tabindex="0">
+                <div class="picker-lines">
+                  <span class="picker-main" id="returnText">Выберите дату</span>
+                  <span class="picker-sub" id="returnWeekday">Обратно</span>
+                </div>
+                <span class="picker-tag">Обратно</span>
+              </div>
+              <input type="hidden" id="returnDate">
+              <div class="calendar-popup" id="returnCalendar"></div>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>Пассажиры и класс</label>
+            <div class="pax-wrap">
+              <div class="picker-box" id="paxDisplay" tabindex="0">
+                <div class="picker-lines">
+                  <span class="picker-main" id="paxCountText">1 пассажир</span>
+                  <span class="picker-sub" id="paxClassText">Эконом</span>
+                </div>
+                <span class="picker-tag">Класс</span>
+              </div>
+              <div class="pax-popup" id="paxPopup">
+                <h4>Пассажиры</h4>
+                <div class="pax-row">
+                  <div><span class="pax-type">Взрослые</span><span class="pax-age">Старше 12 лет</span></div>
+                  <div class="pax-controls">
+                    <button type="button" class="pax-btn" data-target="adults" data-action="minus">-</button>
+                    <span class="pax-num" id="adultsNum">1</span>
+                    <button type="button" class="pax-btn plus" data-target="adults" data-action="plus">+</button>
+                  </div>
+                </div>
+                <div class="pax-row">
+                  <div><span class="pax-type">Дети</span><span class="pax-age">2–11 лет</span></div>
+                  <div class="pax-controls">
+                    <button type="button" class="pax-btn" data-target="children" data-action="minus">-</button>
+                    <span class="pax-num" id="childrenNum">0</span>
+                    <button type="button" class="pax-btn plus" data-target="children" data-action="plus">+</button>
+                  </div>
+                </div>
+                <div class="pax-row">
+                  <div><span class="pax-type">Младенцы</span><span class="pax-age">До 2 лет, без места</span></div>
+                  <div class="pax-controls">
+                    <button type="button" class="pax-btn" data-target="infants" data-action="minus">-</button>
+                    <span class="pax-num" id="infantsNum">0</span>
+                    <button type="button" class="pax-btn plus" data-target="infants" data-action="plus">+</button>
+                  </div>
+                </div>
+                <div class="pax-class-section">
+                  <h4>Класс обслуживания</h4>
+                  <div class="pax-class-grid">
+                    <label class="pax-chip"><input type="radio" name="paxClass" value="Эконом" checked>Эконом</label>
+                    <label class="pax-chip"><input type="radio" name="paxClass" value="Комфорт">Комфорт</label>
+                    <label class="pax-chip"><input type="radio" name="paxClass" value="Бизнес">Бизнес</label>
+                    <label class="pax-chip"><input type="radio" name="paxClass" value="Первый класс">Первый</label>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="submit-bar">
+          <span class="submit-note">Прямые перелёты, прозрачный расчёт багажа и мгновенное оформление</span>
+          <button type="submit" class="btn btn-accent search-btn" id="searchSubmitBtn">Найти билеты</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</section>
+
+<section id="flightsPanel">
+  <div class="results-wrap">
+    <div class="fare-strip" id="lowFareStrip">
+      <div class="fare-strip-label">Цены на соседние даты:</div>
+      <div class="fare-days" id="fareDaysBar"></div>
+    </div>
+
+    <div class="results-head">
+      <div>
+        <h2 id="flightRouteTitle">Москва → Сочи</h2>
+        <p id="flightRouteSub">Найдено 4 прямых рейса</p>
+      </div>
+      <div class="sort-group" id="sortPills">
+        <button type="button" class="sort-btn active" data-sort="cheap">Сначала дешёвые</button>
+        <button type="button" class="sort-btn" data-sort="fast">Самые быстрые</button>
+        <button type="button" class="sort-btn" data-sort="early">Ранний вылет</button>
+      </div>
+    </div>
+
+    <div class="tickets-list" id="ticketsList"></div>
+
+    <div id="checkoutBox">
+      <div class="checkout-top">
+        <h3>Оформление билета</h3>
+        <span class="flight-pill" id="selectedFlightBadge"></span>
+      </div>
+
+      <div class="checkout-layout" id="checkoutFormGrid">
+        <div>
+          <div class="panel-card">
+            <div class="panel-head">
+              <h4>Багаж</h4>
+              <span class="panel-meta">310 ₽ за 1 кг</span>
+            </div>
+            <div class="bag-options">
+              <button type="button" class="bag-btn active" data-kg="0">Без багажа</button>
+              <button type="button" class="bag-btn" data-kg="10">10 кг (+3 100 ₽)</button>
+              <button type="button" class="bag-btn" data-kg="20">20 кг (+6 200 ₽)</button>
+              <button type="button" class="bag-btn" data-kg="23">23 кг (+7 130 ₽)</button>
+            </div>
+            <div class="bag-custom">
+              <label for="baggageKgInput">Указать вес (0–30 кг):</label>
+              <input type="number" id="baggageKgInput" class="bag-input" min="0" max="30" value="0">
+            </div>
+          </div>
+
+          <div class="pax-form-card">
+            <h4>Анкета</h4>
+            <div id="passengerFormsContainer"></div>
+            <button type="button" class="btn btn-primary" id="flyNextBtn" style="width:100%;height:48px;margin-top:4px;">
+              Оплатить
+            </button>
+          </div>
+        </div>
+
+        <aside class="receipt-card">
+          <h4>Детали заказа</h4>
+          <div class="receipt-row"><span>Маршрут</span><b id="recRoute">—</b></div>
+          <div class="receipt-row"><span>Рейс</span><b id="recFlight">—</b></div>
+          <div class="receipt-row"><span>Пассажиры</span><b id="recPax">—</b></div>
+          <div class="receipt-row"><span>Тариф и билеты</span><b id="recBasePrice">0 ₽</b></div>
+          <div class="receipt-row"><span>Багаж</span><b id="recBagPrice">0 ₽ (без багажа)</b></div>
+          <div class="receipt-total">
+            <span>Итого к оплате</span>
+            <strong id="recTotalPrice">0 ₽</strong>
+          </div>
+        </aside>
+      </div>
+
+      <div id="flyPay">
+        <h4 style="font-size:1.15rem;font-weight:800;margin-bottom:8px;">Оплата по QR-коду</h4>
+        <div class="pay-wait" id="payLoading">
+          <div class="spinner"></div>
+          <span id="payWaitText">Заявка отправлена. Ожидаем QR-код для оплаты...</span>
+        </div>
+        <div class="pay-box" id="paySummary"></div>
+        <img id="flyQrImg" class="qr-preview" alt="QR-код для оплаты">
+        <div class="pay-buttons">
+          <button type="button" class="btn btn-primary pay-done" id="payDoneBtn" disabled>Я оплатил</button>
+          <button type="button" class="btn btn-outline" id="payBackBtn">Изменить данные</button>
+        </div>
+        <div class="pay-err" id="payError"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="features" id="features">
+  <div class="section-wrap">
+    <div class="section-title">
+      <h2>Преимущества Flyora</h2>
+      <p>Удобный процесс подбора и оплаты билетов без лишних шагов</p>
+    </div>
+    <div class="feat-grid">
+      <div class="feat-item">
+        <span class="feat-num">01</span>
+        <h3>Быстрый поиск рейсов</h3>
+        <p>Сравнение расписания, длительности в пути и тарифов в одном списке.</p>
+      </div>
+      <div class="feat-item">
+        <span class="feat-num">02</span>
+        <h3>Семейные перелёты</h3>
+        <p>Создание группового рейса с кодом из 7 цифр или подключение к существующему.</p>
+      </div>
+      <div class="feat-item">
+        <span class="feat-num">03</span>
+        <h3>Гибкий выбор багажа</h3>
+        <p>Добавление нужного веса багажа с автоматическим пересчётом итоговой суммы.</p>
+      </div>
+      <div class="feat-item">
+        <span class="feat-num">04</span>
+        <h3>Оплата по QR-коду</h3>
+        <p>Формирование заказа, получение QR-кода и выпуск маршрут-квитанции.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="footer-top">
+    <div>
+      <strong style="color:#fff;font-size:1.15rem;">Flyora</strong>
+      <p style="margin-top:6px;max-width:340px;">Сервис поиска и бронирования авиабилетов по России.</p>
+    </div>
+    <div>
+      <div style="color:#fff;font-weight:700;margin-bottom:4px;">Разделы</div>
+      <div>Поиск рейсов • Семейный полёт • Оформление</div>
+    </div>
+    <div>
+      <div style="color:#fff;font-weight:700;margin-bottom:4px;">Поддержка</div>
+      <div>Круглосуточно • Маршрут-квитанции</div>
+    </div>
+  </div>
+  <div class="footer-bottom">© 2026 Flyora</div>
+</footer>
+
+<div class="modal-backdrop" id="eticketModal">
+  <div class="modal-card">
+    <div class="modal-head">
+      <span>Маршрут-квитанция электронного билета</span>
+      <h3>Оплата подтверждена</h3>
+    </div>
+    <div class="modal-body">
+      <div class="pnr-box">
+        <span>Номер заказа</span>
+        <strong id="etPnr">FLY892</strong>
+      </div>
+      <div id="etDetails"></div>
+      <button type="button" class="btn btn-primary" id="closeEticketBtn" style="width:100%;margin-top:16px;">Закрыть</button>
+    </div>
+  </div>
+</div>
+
+<div class="cookie-banner" id="cookieBanner" role="dialog" aria-label="Уведомление об использовании cookies">
+  <div class="cookie-card">
+    <div class="cookie-copy">
+      <div class="cookie-title">Cookies на сайте Flyora</div>
+      <div class="cookie-text">Мы используем файлы cookie для корректной работы поиска рейсов, сохранения параметров поездки и удобства оформления билетов.</div>
+    </div>
+    <button type="button" class="btn btn-primary cookie-btn" id="cookieOkBtn" style="padding:10px 22px;">Хорошо</button>
+  </div>
+</div>
+
+<script>
+  const API_BASE = '';
+  const REQUIRED_FAMILY_CODE = '5628573';
+
+  const CITY_CODES = {
+    "Москва":"MOW","Санкт-Петербург":"LED","Сочи":"AER","Казань":"KZN","Екатеринбург":"SVX",
+    "Новосибирск":"OVB","Калининград":"KGD","Минеральные Воды":"MRV","Краснодар":"KRR",
+    "Самара":"KUF","Уфа":"UFA","Ростов-на-Дону":"ROV","Красноярск":"KJA","Владивосток":"VVO",
+    "Хабаровск":"KHV","Иркутск":"IKT","Тюмень":"TJM","Махачкала":"MCX","Мурманск":"MMK",
+    "Архангельск":"ARH","Волгоград":"VOG","Пермь":"PEE","Челябинск":"CEK","Омск":"OMS",
+    "Нижний Новгород":"GOJ","Сургут":"SGC","Якутск":"YKS","Южно-Сахалинск":"UUS",
+    "Петропавловск-Камчатский":"PKC","Симферополь":"SIP","Анапа":"AAQ","Геленджик":"GDZ",
+    "Магнитогорск":"MQF"
+  };
+
+  const cities = [
+    "Москва","Санкт-Петербург","Сочи","Казань","Екатеринбург","Новосибирск","Калининград",
+    "Минеральные Воды","Краснодар","Самара","Уфа","Ростов-на-Дону","Красноярск","Владивосток",
+    "Хабаровск","Иркутск","Тюмень","Махачкала","Мурманск","Архангельск","Волгоград","Пермь",
+    "Челябинск","Омск","Нижний Новгород","Сургут","Якутск","Южно-Сахалинск",
+    "Петропавловск-Камчатский","Магнитогорск","Анапа","Астрахань","Барнаул","Белгород","Благовещенск",
+    "Брянск","Великий Новгород","Владикавказ","Владимир","Вологда","Воронеж","Горно-Алтайск",
+    "Грозный","Иваново","Ижевск","Йошкар-Ола","Кемерово","Киров","Кострома","Курган","Курск",
+    "Кызыл","Липецк","Магадан","Майкоп","Набережные Челны","Нальчик","Нижневартовск",
+    "Нижнекамск","Новокузнецк","Новый Уренгой","Норильск","Ноябрьск","Оренбург","Орёл","Пенза",
+    "Петрозаводск","Псков","Рязань","Саранск","Саратов","Севастополь","Смоленск","Ставрополь",
+    "Сыктывкар","Тамбов","Тверь","Томск","Тула","Улан-Удэ","Ульяновск","Чебоксары","Череповец",
+    "Чита","Элиста","Ярославль"
+  ];
+
+  function getIata(city) {
+    if (CITY_CODES[city]) return CITY_CODES[city];
+    const map = {'А':'A','Б':'B','В':'V','Г':'G','Д':'D','Е':'E','Ё':'E','Ж':'Z','З':'Z','И':'I','Й':'Y','К':'K','Л':'L','М':'M','Н':'N','О':'O','П':'P','Р':'R','С':'S','Т':'T','У':'U','Ф':'F','Х':'H','Ц':'C','Ч':'C','Ш':'S','Щ':'S','Ы':'Y','Э':'E','Ю':'U','Я':'A'};
+    const letters = city.toUpperCase().split('').map(ch => map[ch] || '').join('');
+    return (letters.slice(0, 3) || 'RUS').padEnd(3, 'X');
+  }
+
+  let isFamilyMode = false;
+  let isFamilyLockedByCode = false;
+  let activeFamilyCode = '';
+
+  function generate7DigitCode() {
+    return String(Math.floor(1000000 + Math.random() * 9000000));
+  }
+
+  function setupCityInput(inputId, dropdownId, codeId) {
+    const input = document.getElementById(inputId);
+    const dropdown = document.getElementById(dropdownId);
+    const codeEl = document.getElementById(codeId);
+    let activeIndex = -1;
+
+    function updateCode() {
+      const val = input.value.trim();
+      codeEl.textContent = val ? getIata(val) : '---';
+    }
+    updateCode();
+
+    function render(list) {
+      if (isFamilyLockedByCode) { dropdown.classList.remove('show'); return; }
+      dropdown.innerHTML = '';
+      activeIndex = -1;
+      if (!list.length) { dropdown.classList.remove('show'); return; }
+      list.slice(0, 10).forEach(city => {
+        const div = document.createElement('div');
+        div.className = 'city-item';
+        div.innerHTML = `<span>${city}</span><small>${getIata(city)}</small>`;
+        div.addEventListener('mousedown', (e) => {
+          e.preventDefault();
+          input.value = city;
+          updateCode();
+          dropdown.classList.remove('show');
+        });
+        dropdown.appendChild(div);
+      });
+      dropdown.classList.add('show');
+    }
+
+    input.addEventListener('input', () => {
+      if (isFamilyLockedByCode) return;
+      updateCode();
+      const q = input.value.trim().toLowerCase();
+      if (!q) { render(cities.slice(0, 8)); return; }
+      const matches = cities.filter(c => c.toLowerCase().startsWith(q))
+        .concat(cities.filter(c => !c.toLowerCase().startsWith(q) && c.toLowerCase().includes(q)));
+      render([...new Set(matches)]);
+    });
+    input.addEventListener('focus', () => {
+      if (isFamilyLockedByCode) return;
+      const q = input.value.trim().toLowerCase();
+      if (!q) render(cities.slice(0, 8));
+      else input.dispatchEvent(new Event('input'));
+    });
+    input.addEventListener('keydown', (e) => {
+      if (isFamilyLockedByCode) { e.preventDefault(); return; }
+      const items = dropdown.querySelectorAll('.city-item');
+      if (!items.length) return;
+      if (e.key === 'ArrowDown') { e.preventDefault(); activeIndex = Math.min(activeIndex + 1, items.length - 1); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); activeIndex = Math.max(activeIndex - 1, 0); }
+      else if (e.key === 'Enter' && activeIndex >= 0) {
+        e.preventDefault();
+        input.value = items[activeIndex].querySelector('span').textContent;
+        updateCode();
+        dropdown.classList.remove('show');
+        return;
+      } else if (e.key === 'Escape') { dropdown.classList.remove('show'); return; }
+      else return;
+      items.forEach((it, i) => it.classList.toggle('active', i === activeIndex));
+    });
+    document.addEventListener('click', (e) => { if (e.target !== input) dropdown.classList.remove('show'); });
+    return { updateCode };
+  }
+
+  const fromCtrl = setupCityInput('from', 'fromDropdown', 'fromCode');
+  const toCtrl = setupCityInput('to', 'toDropdown', 'toCode');
+
+  document.getElementById('swapCitiesBtn').addEventListener('click', () => {
+    if (isFamilyLockedByCode) return;
+    const f = document.getElementById('from');
+    const t = document.getElementById('to');
+    const tmp = f.value;
+    f.value = t.value;
+    t.value = tmp;
+    fromCtrl.updateCode();
+    toCtrl.updateCode();
+  });
+
+  /* CALENDAR */
+  const MONTHS = ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+  const MONTHS_GEN = ['янв','фев','мар','апр','мая','июн','июл','авг','сен','окт','ноя','дек'];
+  const WEEKDAYS = ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
+  const WEEKDAYS_FULL = ['воскресенье','понедельник','вторник','среда','четверг','пятница','суббота'];
+
+  function formatDate(d) {
+    const dd = String(d.getDate()).padStart(2,'0');
+    const mm = String(d.getMonth()+1).padStart(2,'0');
+    return `${dd}.${mm}.${d.getFullYear()}`;
+  }
+  function formatShortDate(d) {
+    return `${d.getDate()} ${MONTHS_GEN[d.getMonth()]}`;
+  }
+  function toISODate(d) {
+    const dd = String(d.getDate()).padStart(2,'0');
+    const mm = String(d.getMonth()+1).padStart(2,'0');
+    return `${d.getFullYear()}-${mm}-${dd}`;
+  }
+  function sameDay(a,b){ return a.getFullYear()===b.getFullYear() && a.getMonth()===b.getMonth() && a.getDate()===b.getDate(); }
+  function startOfDay(d){ return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
+
+  function createCalendar(config) {
+    const display = document.getElementById(config.displayId);
+    const textEl = document.getElementById(config.textId);
+    const subEl = config.subId ? document.getElementById(config.subId) : null;
+    const hidden = document.getElementById(config.hiddenId);
+    const popup = document.getElementById(config.popupId);
+    let viewYear, viewMonth, selectedDate = null;
+
+    function getMinDate() { return typeof config.getMinDate === 'function' && config.getMinDate() ? startOfDay(config.getMinDate()) : null; }
+    function getMaxDate() { return typeof config.getMaxDate === 'function' && config.getMaxDate() ? startOfDay(config.getMaxDate()) : null; }
+
+    function setDate(d) {
+      selectedDate = startOfDay(d);
+      hidden.value = toISODate(selectedDate);
+      textEl.textContent = formatDate(selectedDate);
+      if (subEl) subEl.textContent = WEEKDAYS_FULL[selectedDate.getDay()];
+      display.classList.remove('placeholder');
+    }
+
+    function open() {
+      if (isFamilyLockedByCode) return;
+      const min = getMinDate(); const max = getMaxDate();
+      let base = selectedDate || min || max || startOfDay(new Date());
+      viewYear = base.getFullYear(); viewMonth = base.getMonth();
+      render();
+      popup.classList.add('show');
+      display.classList.add('active');
+    }
+    function close(){
+      popup.classList.remove('show');
+      display.classList.remove('active');
+    }
+
+    function render() {
+      popup.innerHTML = '';
+      const min = getMinDate(); const max = getMaxDate();
+      const todayDate = startOfDay(new Date());
+      const header = document.createElement('div'); header.className = 'cal-header';
+      const prevBtn = document.createElement('button'); prevBtn.type = 'button'; prevBtn.innerHTML = '&lsaquo;';
+      prevBtn.addEventListener('click', (e) => { e.stopPropagation(); viewMonth--; if (viewMonth < 0){ viewMonth = 11; viewYear--; } render(); });
+      const title = document.createElement('div'); title.className = 'cal-month'; title.textContent = `${MONTHS[viewMonth]} ${viewYear}`;
+      const nextBtn = document.createElement('button'); nextBtn.type = 'button'; nextBtn.innerHTML = '&rsaquo;';
+      nextBtn.addEventListener('click', (e) => { e.stopPropagation(); viewMonth++; if (viewMonth > 11){ viewMonth = 0; viewYear++; } render(); });
+      header.append(prevBtn, title, nextBtn); popup.appendChild(header);
+
+      const wd = document.createElement('div'); wd.className = 'cal-weekdays';
+      WEEKDAYS.forEach(w => { const s = document.createElement('span'); s.textContent = w; wd.appendChild(s); });
+      popup.appendChild(wd);
+
+      const daysGrid = document.createElement('div'); daysGrid.className = 'cal-days';
+      const firstDay = new Date(viewYear, viewMonth, 1);
+      let startOffset = firstDay.getDay() - 1; if (startOffset < 0) startOffset = 6;
+      for (let i=0;i<startOffset;i++){ const empty = document.createElement('div'); empty.className = 'cal-day empty'; daysGrid.appendChild(empty); }
+      const daysInMonth = new Date(viewYear, viewMonth+1, 0).getDate();
+      for (let d=1; d<=daysInMonth; d++){
+        const cellDate = new Date(viewYear, viewMonth, d);
+        const cell = document.createElement('div'); cell.className = 'cal-day'; cell.textContent = d;
+        const isDisabled = (min && cellDate < min) || (max && cellDate > max);
+        if (isDisabled) cell.classList.add('disabled');
+        if (sameDay(cellDate, todayDate)) cell.classList.add('today');
+        if (selectedDate && sameDay(cellDate, selectedDate)) cell.classList.add('selected');
+        if (!isDisabled){
+          cell.addEventListener('click', () => {
+            setDate(cellDate);
+            close();
+            if (typeof config.onSelect === 'function') config.onSelect(cellDate);
+          });
+        }
+        daysGrid.appendChild(cell);
+      }
+      popup.appendChild(daysGrid);
+    }
+
+    display.addEventListener('click', (e) => { e.stopPropagation(); if (isFamilyLockedByCode) return; popup.classList.contains('show') ? close() : open(); });
+    document.addEventListener('click', (e) => { if (!display.contains(e.target) && !popup.contains(e.target)) close(); });
+
+    return {
+      getValue: () => selectedDate,
+      setValue: (d) => setDate(d),
+      reset: () => {
+        selectedDate = null; hidden.value = ''; textEl.textContent = 'Выберите дату';
+        if (subEl && config.defaultSub) subEl.textContent = config.defaultSub;
+        display.classList.add('placeholder');
+      }
+    };
+  }
+
+  let returnCal;
+  const departCal = createCalendar({
+    displayId:'dateDisplay', textId:'dateText', subId:'dateWeekday', defaultSub:'Туда',
+    hiddenId:'date', popupId:'dateCalendar',
+    getMinDate: () => isFamilyMode ? null : startOfDay(new Date()),
+    onSelect: (d) => {
+      if (!isFamilyMode && returnCal && returnCal.getValue() && returnCal.getValue() < d) {
+        returnCal.reset();
+      }
+    }
+  });
+  returnCal = createCalendar({
+    displayId:'returnDisplay', textId:'returnText', subId:'returnWeekday', defaultSub:'Обратно',
+    hiddenId:'returnDate', popupId:'returnCalendar',
+    getMinDate: () => {
+      if (isFamilyMode) return null;
+      const dep = departCal.getValue();
+      if (dep) { const next = new Date(dep); next.setDate(next.getDate()+1); return next; }
+      return startOfDay(new Date());
+    }
+  });
+
+  const defDep = new Date(); defDep.setDate(defDep.getDate() + 2);
+  const defRet = new Date(); defRet.setDate(defRet.getDate() + 6);
+  departCal.setValue(defDep);
+  returnCal.setValue(defRet);
+
+  /* PASSENGERS */
+  const paxDisplay = document.getElementById('paxDisplay');
+  const paxPopup = document.getElementById('paxPopup');
+  const paxCountText = document.getElementById('paxCountText');
+  const paxClassText = document.getElementById('paxClassText');
+  const paxState = { adults: 1, children: 0, infants: 0 };
+  const limits = { adults: {min:1, max:9}, children: {min:0, max:8}, infants: {min:0, max:4} };
+
+  function getTotalPassengersCount() {
+    return Math.max(1, paxState.adults + paxState.children + paxState.infants);
+  }
+
+  function updatePaxUI() {
+    document.getElementById('adultsNum').textContent = paxState.adults;
+    document.getElementById('childrenNum').textContent = paxState.children;
+    document.getElementById('infantsNum').textContent = paxState.infants;
+    document.querySelectorAll('.pax-btn').forEach(btn => {
+      const t = btn.dataset.target, a = btn.dataset.action, v = paxState[t];
+      if (a === 'minus') btn.disabled = v <= limits[t].min;
+      if (a === 'plus') btn.disabled = v >= limits[t].max;
+    });
+    const total = paxState.adults + paxState.children + paxState.infants;
+    const lastDigit = total % 10, lastTwo = total % 100;
+    let word = 'пассажиров';
+    if (lastTwo < 11 || lastTwo > 14) {
+      if (lastDigit === 1) word = 'пассажир';
+      else if (lastDigit >= 2 && lastDigit <= 4) word = 'пассажира';
+    }
+    paxCountText.textContent = `${total} ${word}`;
+    const checked = document.querySelector('input[name="paxClass"]:checked');
+    paxClassText.textContent = checked ? checked.value : 'Эконом';
+  }
+  paxPopup.addEventListener('click', (e) => {
+    if (isFamilyLockedByCode) return;
+    const btn = e.target.closest('.pax-btn'); if (!btn || btn.disabled) return;
+    const t = btn.dataset.target, a = btn.dataset.action;
+    if (a === 'plus' && paxState[t] < limits[t].max) paxState[t]++;
+    if (a === 'minus' && paxState[t] > limits[t].min) paxState[t]--;
+    updatePaxUI();
+  });
+  paxPopup.querySelectorAll('input[name="paxClass"]').forEach(r => r.addEventListener('change', () => {
+    if (!isFamilyLockedByCode) updatePaxUI();
+  }));
+  paxDisplay.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (isFamilyLockedByCode) return;
+    paxPopup.classList.toggle('show');
+    paxDisplay.classList.toggle('active');
+  });
+  document.addEventListener('click', (e) => {
+    if (!paxDisplay.contains(e.target) && !paxPopup.contains(e.target)) {
+      paxPopup.classList.remove('show'); paxDisplay.classList.remove('active');
+    }
+  });
+  updatePaxUI();
+
+  /* FAMILY FLIGHT */
+  const tripRadios = document.querySelectorAll('input[name="trip"]');
+  const returnField = document.getElementById('returnField');
+  const formGrid = document.getElementById('formGrid');
+  const familyPanel = document.getElementById('familyPanel');
+  const familyJoinCode = document.getElementById('familyJoinCode');
+  const familyCodeErr = document.getElementById('familyCodeErr');
+  const familyRoomBadge = document.getElementById('familyRoomBadge');
+  const familyRoomText = document.getElementById('familyRoomText');
+  const familyCodeDisplay = document.getElementById('familyCodeDisplay');
+  const copyFamilyCodeBtn = document.getElementById('copyFamilyCodeBtn');
+  const modeHint = document.getElementById('modeHint');
+
+  function setFieldsLocked(locked) {
+    const fromEl = document.getElementById('from');
+    const toEl = document.getElementById('to');
+    const swapBtn = document.getElementById('swapCitiesBtn');
+    const dateDisp = document.getElementById('dateDisplay');
+    const retDisp = document.getElementById('returnDisplay');
+
+    fromEl.readOnly = locked;
+    toEl.readOnly = locked;
+    swapBtn.disabled = locked;
+    dateDisp.classList.toggle('locked', locked);
+    dateDisp.classList.toggle('locked-box', locked);
+    retDisp.classList.toggle('locked', locked);
+    retDisp.classList.toggle('locked-box', locked);
+    paxDisplay.classList.toggle('locked', locked);
+    paxDisplay.classList.toggle('locked-box', locked);
+
+    if (locked) {
+      paxPopup.classList.remove('show');
+      paxDisplay.classList.remove('active');
+      document.getElementById('fromDropdown').classList.remove('show');
+      document.getElementById('toDropdown').classList.remove('show');
+    }
+  }
+
+  function applyCodeFamilyFlight(enteredCode) {
+    isFamilyMode = true;
+    isFamilyLockedByCode = true;
+    activeFamilyCode = enteredCode;
+    familyJoinCode.classList.remove('invalid');
+
+    document.getElementById('from').value = 'Магнитогорск';
+    document.getElementById('to').value = 'Москва';
+    fromCtrl.updateCode();
+    toCtrl.updateCode();
+
+    departCal.setValue(new Date(2026, 11, 20));
+    returnCal.setValue(new Date(2026, 10, 23));
+
+    paxState.adults = 5;
+    paxState.children = 0;
+    paxState.infants = 0;
+    const comfortRadio = document.querySelector('input[name="paxClass"][value="Комфорт"]');
+    if (comfortRadio) comfortRadio.checked = true;
+    updatePaxUI();
+
+    returnField.style.display = 'flex';
+    formGrid.classList.remove('oneway');
+    setFieldsLocked(true);
+
+    familyCodeErr.textContent = '';
+    familyRoomText.textContent = 'Магнитогорск → Москва • 20.12.2026 — 23.11.2026 • Комфорт';
+    familyCodeDisplay.textContent = activeFamilyCode;
+    copyFamilyCodeBtn.textContent = 'Копировать';
+    familyRoomBadge.classList.add('show');
+
+    renderFamilySpecialResult(activeFamilyCode);
+  }
+
+  function createCustomFamilyFlight() {
+    isFamilyMode = true;
+    isFamilyLockedByCode = false;
+    activeFamilyCode = generate7DigitCode();
+    familyJoinCode.classList.remove('invalid');
+
+    returnField.style.display = 'flex';
+    formGrid.classList.remove('oneway');
+    setFieldsLocked(false);
+
+    if (!departCal.getValue()) departCal.setValue(defDep);
+    if (!returnCal.getValue()) returnCal.setValue(defRet);
+
+    familyCodeErr.textContent = '';
+    familyRoomText.textContent = 'Семейный полёт (туда и обратно)';
+    familyCodeDisplay.textContent = activeFamilyCode;
+    copyFamilyCodeBtn.textContent = 'Копировать';
+    familyRoomBadge.classList.add('show');
+  }
+
+  function toggleTripMode() {
+    const mode = document.querySelector('input[name="trip"]:checked').value;
+
+    if (mode === 'family') {
+      isFamilyMode = true;
+      modeHint.textContent = 'Введите код из 7 цифр для подключения или создайте свой полёт';
+      familyPanel.classList.add('show');
+      returnField.style.display = 'flex';
+      formGrid.classList.remove('oneway');
+      if (!isFamilyLockedByCode) {
+        setFieldsLocked(false);
+      }
+      return;
+    }
+
+    isFamilyMode = false;
+    isFamilyLockedByCode = false;
+    activeFamilyCode = '';
+    familyPanel.classList.remove('show');
+    familyRoomBadge.classList.remove('show');
+    familyCodeErr.textContent = '';
+    familyJoinCode.classList.remove('invalid');
+    setFieldsLocked(false);
+
+    if (mode === 'roundtrip') {
+      modeHint.textContent = 'Перелёт туда и обратно с выбором дат';
+      returnField.style.display = 'flex';
+      formGrid.classList.remove('oneway');
+    } else {
+      modeHint.textContent = 'Перелёт в одну сторону';
+      returnField.style.display = 'none';
+      formGrid.classList.add('oneway');
+    }
+  }
+
+  tripRadios.forEach(r => r.addEventListener('change', toggleTripMode));
+  toggleTripMode();
+
+  familyJoinCode.addEventListener('input', () => {
+    const cleaned = familyJoinCode.value.replace(/\D/g, '').slice(0, 7);
+    if (familyJoinCode.value !== cleaned) {
+      familyJoinCode.value = cleaned;
+    }
+    familyCodeErr.textContent = '';
+    familyJoinCode.classList.remove('invalid');
+  });
+
+  document.getElementById('joinFamilyBtn').addEventListener('click', () => {
+    const code = familyJoinCode.value.trim();
+    if (!/^\d{7}$/.test(code)) {
+      familyCodeErr.textContent = 'Код должен состоять ровно из 7 цифр.';
+      familyJoinCode.classList.add('invalid');
+      familyJoinCode.focus();
+      return;
+    }
+    if (code !== REQUIRED_FAMILY_CODE) {
+      familyCodeErr.textContent = 'Неверный код полёта.';
+      familyJoinCode.classList.add('invalid');
+      familyJoinCode.focus();
+      return;
+    }
+    applyCodeFamilyFlight(code);
+  });
+
+  familyJoinCode.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      document.getElementById('joinFamilyBtn').click();
+    }
+  });
+
+  document.getElementById('createFamilyBtn').addEventListener('click', createCustomFamilyFlight);
+
+  copyFamilyCodeBtn.addEventListener('click', () => {
+    if (!activeFamilyCode) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(activeFamilyCode).catch(() => {});
+    }
+    copyFamilyCodeBtn.textContent = 'Скопировано';
+    setTimeout(() => { copyFamilyCodeBtn.textContent = 'Копировать'; }, 1600);
+  });
+
+  /* FLIGHTS */
+  const AIRLINES = [
+    { name:'Аэрофлот', code:'SU', color:'#004B93', plane:'Airbus A321' },
+    { name:'S7 Airlines', code:'S7', color:'#5C9E0E', plane:'Boeing 737-800' },
+    { name:'Победа', code:'DP', color:'#0057FF', plane:'Boeing 737-800' },
+    { name:'Уральские авиалинии', code:'U6', color:'#C8102E', plane:'Airbus A320neo' },
+    { name:'Smartavia', code:'5N', color:'#EA580C', plane:'Boeing 737-800' }
+  ];
+
+  let generatedOffers = [];
+  let selectedOffer = null;
+  let currentSort = 'cheap';
+  let confirmedBaggageKg = 0;
+  const BAGGAGE_PRICE_PER_KG = 310;
+
+  function pad2(n){ return String(n).padStart(2,'0'); }
+  function formatDuration(mins) {
+    const h = Math.floor(mins / 60);
+    const m = mins % 60;
+    return `${h} ч ${m} мин`;
+  }
+  function addMinutesToTime(hhmm, addMins) {
+    const [h, m] = hhmm.split(':').map(Number);
+    const total = (h * 60 + m + addMins) % (24 * 60);
+    return `${pad2(Math.floor(total / 60))}:${pad2(total % 60)}`;
+  }
+
+  function buildOffers(from, to, depDate, retDate, trip, paxClass, familyCode = '') {
+    const mult = paxClass === 'Бизнес' ? 2.4 : (paxClass === 'Первый класс' ? 3.2 : (paxClass === 'Комфорт' ? 1.45 : 1));
+    const totalPax = getTotalPassengersCount();
+    const baseDuration = 125 + ((from.length + to.length) * 11) % 140;
+    const depHours = [7, 11, 15, 19];
+
+    return depHours.map((hr, idx) => {
+      const airline = AIRLINES[(idx + from.length) % AIRLINES.length];
+      const depTime = `${pad2(hr)}:${pad2((idx * 15 + 10) % 60)}`;
+      const durMins = baseDuration + (idx % 2 === 0 ? 0 : 20);
+      const arrTime = addMinutesToTime(depTime, durMins);
+
+      const retDepTime = `${pad2(hr + 2)}:${pad2((idx * 20 + 5) % 60)}`;
+      const retArrTime = addMinutesToTime(retDepTime, durMins);
+
+      const singlePrice = Math.round((3650 + idx * 920 + ((from.charCodeAt(0) + to.charCodeAt(0)) % 700)) * mult / 10) * 10;
+      const tripPrice = singlePrice * (trip === 'roundtrip' ? 2 : 1) * totalPax;
+
+      return {
+        id: idx + 1,
+        airline,
+        flightNum: `${airline.code} ${1120 + idx * 147}`,
+        retFlightNum: `${airline.code} ${1121 + idx * 147}`,
+        from, to,
+        fromCode: getIata(from),
+        toCode: getIata(to),
+        depDate, retDate, trip,
+        depTime, arrTime, durMins,
+        retDepTime, retArrTime,
+        totalPrice: tripPrice,
+        totalPax,
+        formPaxCount: totalPax,
+        paxClass,
+        seatsLeft: Math.max(totalPax, 2 + ((idx * 3 + 1) % 6)),
+        handLuggage: 'Ручная кладь 10 кг',
+        familyCode
+      };
+    });
+  }
+
+  function renderFareDays(baseDateObj) {
+    const bar = document.getElementById('fareDaysBar');
+    bar.innerHTML = '';
+    const today = startOfDay(new Date());
+    for (let offset = -2; offset <= 2; offset++) {
+      const d = new Date(baseDateObj);
+      d.setDate(d.getDate() + offset);
+      if (d < today) continue;
+      const estPrice = 3690 + Math.abs(offset) * 480 + (d.getDay() === 5 || d.getDay() === 0 ? 750 : 0);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'fare-day-btn' + (offset === 0 ? ' active' : '');
+      btn.innerHTML = `<span class="fd-date">${formatShortDate(d)}</span><span class="fd-price">от ${estPrice.toLocaleString('ru-RU')} ₽</span>`;
+      btn.addEventListener('click', () => {
+        departCal.setValue(d);
+        if (returnCal.getValue() && returnCal.getValue() < d) {
+          const next = new Date(d); next.setDate(next.getDate() + 3);
+          returnCal.setValue(next);
+        }
+        document.getElementById('searchForm').dispatchEvent(new Event('submit'));
+      });
+      bar.appendChild(btn);
+    }
+  }
+
+  function renderTicketsList() {
+    const listEl = document.getElementById('ticketsList');
+    const sorted = [...generatedOffers];
+    if (currentSort === 'cheap') sorted.sort((a, b) => a.totalPrice - b.totalPrice);
+    if (currentSort === 'fast') sorted.sort((a, b) => a.durMins - b.durMins);
+    if (currentSort === 'early') sorted.sort((a, b) => a.depTime.localeCompare(b.depTime));
+
+    const minPrice = Math.min(...generatedOffers.map(o => o.totalPrice));
+    const minDur = Math.min(...generatedOffers.map(o => o.durMins));
+
+    listEl.innerHTML = '';
+    sorted.forEach(offer => {
+      const isSelected = selectedOffer && selectedOffer.id === offer.id;
+      const card = document.createElement('div');
+      card.className = 'ticket-card' + (isSelected ? ' selected' : '');
+
+      let tags = '';
+      if (offer.totalPrice === minPrice) tags += `<span class="tag tag-ok">Выгодный тариф</span>`;
+      if (offer.durMins === minDur) tags += `<span class="tag tag-warn">Быстрый перелёт</span>`;
+      tags += `<span class="tag tag-info">${offer.handLuggage}</span>`;
+      if (offer.seatsLeft <= 4) tags += `<span class="tag tag-err">Осталось ${offer.seatsLeft} мест</span>`;
+
+      let legsHtml = `
+        <div class="leg">
+          <div class="carrier">
+            <div class="carrier-code" style="background:${offer.airline.color}">${offer.airline.code}</div>
+            <div>
+              <div class="carrier-name">${offer.airline.name}</div>
+              <div class="carrier-sub">${offer.flightNum} • ${offer.airline.plane}</div>
+            </div>
+          </div>
+          <div class="flight-path">
+            <div class="point">
+              <div class="point-time">${offer.depTime}</div>
+              <div class="point-meta">${offer.from} (${offer.fromCode}) • ${offer.depDate}</div>
+            </div>
+            <div class="path-mid">
+              <div class="path-dur">В пути: ${formatDuration(offer.durMins)}</div>
+              <div class="path-bar"></div>
+              <div class="path-kind">Прямой рейс</div>
+            </div>
+            <div class="point right">
+              <div class="point-time">${offer.arrTime}</div>
+              <div class="point-meta">${offer.to} (${offer.toCode})</div>
+            </div>
+          </div>
+        </div>`;
+
+      if (offer.trip === 'roundtrip') {
+        legsHtml += `
+          <div class="leg">
+            <div class="carrier">
+              <div class="carrier-code" style="background:${offer.airline.color}">${offer.airline.code}</div>
+              <div>
+                <div class="carrier-name">${offer.airline.name}</div>
+                <div class="carrier-sub">${offer.retFlightNum} • Обратно</div>
+              </div>
+            </div>
+            <div class="flight-path">
+              <div class="point">
+                <div class="point-time">${offer.retDepTime}</div>
+                <div class="point-meta">${offer.to} (${offer.toCode}) • ${offer.retDate}</div>
+              </div>
+              <div class="path-mid">
+                <div class="path-dur">В пути: ${formatDuration(offer.durMins)}</div>
+                <div class="path-bar"></div>
+                <div class="path-kind">Прямой рейс</div>
+              </div>
+              <div class="point right">
+                <div class="point-time">${offer.retArrTime}</div>
+                <div class="point-meta">${offer.from} (${offer.fromCode})</div>
+              </div>
+            </div>
+          </div>`;
+      }
+
+      card.innerHTML = `
+        <div>
+          <div class="ticket-tags">${tags}</div>
+          ${legsHtml}
+        </div>
+        <div class="ticket-side">
+          <div>
+            <div class="ticket-price">${offer.totalPrice.toLocaleString('ru-RU')} ₽</div>
+            <div class="ticket-sub">${offer.totalPax} пасс. • ${offer.paxClass}</div>
+          </div>
+          <button type="button" class="btn ${isSelected ? 'btn-primary' : 'btn-accent'} select-ticket-btn">
+            ${isSelected ? 'Выбран' : 'Выбрать'}
+          </button>
+        </div>`;
+
+      card.querySelector('.select-ticket-btn').addEventListener('click', () => selectTicket(offer));
+      listEl.appendChild(card);
+    });
+  }
+
+  function renderFamilySpecialResult(code) {
+    const familyOffer = {
+      id: 901,
+      airline: { name:'Аэрофлот', code:'SU', color:'#004B93', plane:'Airbus A321' },
+      flightNum: 'SU 1405',
+      retFlightNum: 'SU 1406',
+      from: 'Магнитогорск',
+      to: 'Москва',
+      fromCode: 'MQF',
+      toCode: 'MOW',
+      depDate: '20.12.2026',
+      retDate: '23.11.2026',
+      trip: 'roundtrip',
+      depTime: '09:15',
+      arrTime: '11:30',
+      durMins: 135,
+      retDepTime: '18:20',
+      retArrTime: '22:25',
+      totalPrice: 2300,
+      totalPax: 1,
+      formPaxCount: 1,
+      paxClass: 'Комфорт',
+      seatsLeft: 5,
+      handLuggage: 'Ручная кладь 10 кг',
+      isFamilySpecial: true,
+      isJoinedMember: true,
+      familyCode: code
+    };
+
+    generatedOffers = [familyOffer];
+    document.getElementById('lowFareStrip').style.display = 'none';
+    document.getElementById('sortPills').style.display = 'none';
+    document.getElementById('flightRouteTitle').textContent = 'Магнитогорск (MQF) → Москва (MOW) • Туда и обратно';
+    document.getElementById('flightRouteSub').textContent = `20.12.2026 — 23.11.2026 • Комфорт • Код: ${code}`;
+
+    renderTicketsList();
+    selectTicket(familyOffer);
+
+    const panel = document.getElementById('flightsPanel');
+    panel.classList.add('show');
+    panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  document.getElementById('sortPills').addEventListener('click', (e) => {
+    const btn = e.target.closest('.sort-btn');
+    if (!btn) return;
+    document.querySelectorAll('.sort-btn').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    currentSort = btn.dataset.sort;
+    renderTicketsList();
+  });
+
+  /* CHECKOUT */
+  const checkoutBox = document.getElementById('checkoutBox');
+  const checkoutFormGrid = document.getElementById('checkoutFormGrid');
+  const baggageKgInput = document.getElementById('baggageKgInput');
+  const flyPay = document.getElementById('flyPay');
+  const payLoading = document.getElementById('payLoading');
+  const payWaitText = document.getElementById('payWaitText');
+  const paySummary = document.getElementById('paySummary');
+  const flyQrImg = document.getElementById('flyQrImg');
+  const payDoneBtn = document.getElementById('payDoneBtn');
+  const payBackBtn = document.getElementById('payBackBtn');
+  const payError = document.getElementById('payError');
+  const passengerFormsContainer = document.getElementById('passengerFormsContainer');
+
+  function renderPassengerForms(count) {
+    passengerFormsContainer.innerHTML = '';
+    for (let i = 0; i < count; i++) {
+      const block = document.createElement('div');
+      block.className = 'pax-entry';
+      block.innerHTML = `
+        ${count > 1 ? `<div class="pax-entry-title">Пассажир ${i + 1}</div>` : ''}
+        <div class="input-row">
+          <label for="flyFio_${i}">ФИО</label>
+          <input type="text" id="flyFio_${i}" placeholder="Иванов Иван Иванович" autocomplete="off">
+          <div class="field-error" id="flyFioErr_${i}"></div>
+        </div>
+        <div class="input-row">
+          <label for="flyPhone_${i}">Номер телефона</label>
+          <input type="tel" id="flyPhone_${i}" placeholder="+7 (900) 000-00-00" autocomplete="off">
+          <div class="field-error" id="flyPhoneErr_${i}"></div>
+        </div>
+        <div class="input-row">
+          <label for="flyEmail_${i}">Почта</label>
+          <input type="email" id="flyEmail_${i}" placeholder="passenger@mail.ru" autocomplete="off">
+          <div class="field-error" id="flyEmailErr_${i}"></div>
+        </div>
+      `;
+      passengerFormsContainer.appendChild(block);
+    }
+  }
+
+  function updateReceipt() {
+    if (!selectedOffer) return;
+    const extraBag = confirmedBaggageKg * BAGGAGE_PRICE_PER_KG;
+    const total = selectedOffer.totalPrice + extraBag;
+    document.getElementById('recRoute').textContent = `${selectedOffer.from} → ${selectedOffer.to}`;
+    document.getElementById('recFlight').textContent = `${selectedOffer.airline.name} (${selectedOffer.flightNum}), ${selectedOffer.depDate} ${selectedOffer.depTime}`;
+    document.getElementById('recPax').textContent = `${selectedOffer.totalPax} пасс. • ${selectedOffer.paxClass}`;
+    document.getElementById('recBasePrice').textContent = `${selectedOffer.totalPrice.toLocaleString('ru-RU')} ₽`;
+    document.getElementById('recBagPrice').textContent = confirmedBaggageKg > 0 ? `+${extraBag.toLocaleString('ru-RU')} ₽ (${confirmedBaggageKg} кг)` : '0 ₽ (без багажа)';
+    document.getElementById('recTotalPrice').textContent = `${total.toLocaleString('ru-RU')} ₽`;
+  }
+
+  function selectTicket(offer) {
+    selectedOffer = offer;
+    renderTicketsList();
+
+    document.getElementById('selectedFlightBadge').textContent =
+      `${offer.airline.name} • ${offer.flightNum} • ${offer.depDate} в ${offer.depTime}`;
+
+    renderPassengerForms(offer.formPaxCount || offer.totalPax || 1);
+
+    flyPay.classList.remove('show');
+    checkoutFormGrid.style.display = 'grid';
+    checkoutBox.classList.remove('show');
+    void checkoutBox.offsetWidth;
+    checkoutBox.classList.add('show');
+    updateReceipt();
+  }
+
+  document.querySelectorAll('.bag-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.bag-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const kg = parseInt(btn.dataset.kg, 10) || 0;
+      confirmedBaggageKg = kg;
+      baggageKgInput.value = kg;
+      updateReceipt();
+    });
+  });
+
+  baggageKgInput.addEventListener('input', () => {
+    let kg = parseInt(baggageKgInput.value, 10);
+    if (isNaN(kg) || kg < 0) kg = 0;
+    if (kg > 30) kg = 30;
+    baggageKgInput.value = kg;
+    confirmedBaggageKg = kg;
+    document.querySelectorAll('.bag-btn').forEach(b => {
+      b.classList.toggle('active', parseInt(b.dataset.kg, 10) === kg);
+    });
+    updateReceipt();
+  });
+
+  /* SEARCH FORM */
+  document.getElementById('searchForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const trip = document.querySelector('input[name="trip"]:checked').value;
+
+    if (trip === 'family' && isFamilyLockedByCode && activeFamilyCode) {
+      applyCodeFamilyFlight(activeFamilyCode);
+      return;
+    }
+
+    document.getElementById('lowFareStrip').style.display = 'flex';
+    document.getElementById('sortPills').style.display = 'flex';
+
+    const from = document.getElementById('from').value.trim();
+    const to = document.getElementById('to').value.trim();
+    const depObj = departCal.getValue();
+    const paxClass = document.querySelector('input[name="paxClass"]:checked').value;
+
+    if (!from || !to) { alert('Укажите города вылета и прилёта.'); return; }
+    if (from.toLowerCase() === to.toLowerCase()) { alert('Города вылета и прилёта должны отличаться.'); return; }
+    if (!depObj) { alert('Выберите дату вылета.'); return; }
+
+    let retDate = null;
+    if (trip === 'roundtrip' || trip === 'family') {
+      const retObj = returnCal.getValue();
+      if (!retObj) { alert('Выберите дату обратного вылета.'); return; }
+      retDate = formatDate(retObj);
+    }
+
+    const depDate = formatDate(depObj);
+    const effectiveTrip = trip === 'family' ? 'roundtrip' : trip;
+    const codeForOffers = trip === 'family' ? activeFamilyCode : '';
+
+    generatedOffers = buildOffers(from, to, depDate, retDate, effectiveTrip, paxClass, codeForOffers);
+    selectedOffer = null;
+    confirmedBaggageKg = 0;
+    baggageKgInput.value = 0;
+    document.querySelectorAll('.bag-btn').forEach((b, i) => b.classList.toggle('active', i === 0));
+    checkoutBox.classList.remove('show');
+
+    const codeSuffix = codeForOffers ? ` • Код: ${codeForOffers}` : '';
+    document.getElementById('flightRouteTitle').textContent = `${from} (${getIata(from)}) → ${to} (${getIata(to)})`;
+    document.getElementById('flightRouteSub').textContent =
+      `${depDate}${retDate ? ' — ' + retDate : ''} • ${paxCountText.textContent}, ${paxClass}${codeSuffix} • Найдено ${generatedOffers.length} прямых рейса`;
+
+    renderFareDays(depObj);
+    renderTicketsList();
+
+    const panel = document.getElementById('flightsPanel');
+    panel.classList.remove('show');
+    void panel.offsetWidth;
+    panel.classList.add('show');
+    panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+
+  /* VALIDATION & QR PAYMENT */
+  function validateFlyFio(value) {
+    const v = value.trim().replace(/\s+/g, ' ');
+    if (!v) return 'Введите ФИО.';
+    const parts = v.split(' ');
+    if (parts.length !== 3) return 'Введите ФИО в 3 слова: Фамилия Имя Отчество.';
+    const re = /^[А-ЯЁ][а-яё]+$/;
+    for (const p of parts) {
+      if (!re.test(p)) return 'Каждое слово должно начинаться с заглавной русской буквы.';
+      const vowels = (p.match(/[аеёиоуыэюя]/gi) || []).length;
+      const consonants = (p.match(/[бвгджзйклмнпрстфхцчшщ]/gi) || []).length;
+      if (vowels < 2 || consonants < 2) return 'Проверьте правильность написания ФИО.';
+    }
+    return '';
+  }
+  function validateFlyEmail(value) {
+    const v = value.trim();
+    if (!v) return 'Введите почту.';
+    if (!/^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$/.test(v)) {
+      return 'Введите корректный e-mail (например, ivan@mail.ru).';
+    }
+    return '';
+  }
+
+  let pollTimer = null;
+  let lastOrderMeta = null;
+
+  async function createOrder(amount, passengers, description, summaryEl, loadingEl, doneBtn, qrImgEl, errorEl) {
+    if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+    if (qrImgEl) {
+      qrImgEl.style.display = 'none';
+      qrImgEl.removeAttribute('src');
+      delete qrImgEl.dataset.baseUrl;
+    }
+    if (doneBtn) doneBtn.disabled = true;
+    if (errorEl) { errorEl.classList.remove('show'); errorEl.textContent = ''; }
+
+    const primary = passengers[0];
+    const fioSummary = passengers.length > 1
+      ? passengers.map((p, idx) => `#${idx + 1}: ${p.fio}`).join('; ')
+      : primary.fio;
+    const phoneSummary = passengers.map(p => p.phone).join(', ');
+    const emailSummary = passengers.map(p => p.email).join(', ');
+
+    try {
+      const resp = await fetch(API_BASE + '/api/create-order', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          amount,
+          fio: fioSummary,
+          phone: phoneSummary,
+          email: emailSummary,
+          passengers,
+          description
+        })
+      });
+      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+      const data = await resp.json();
+      const orderId = data.orderId;
+      lastOrderMeta = { orderId, amount, fio: fioSummary, phone: primary.phone, email: primary.email, passengersCount: passengers.length, description };
+      startPolling(orderId, amount, fioSummary, phoneSummary, emailSummary, summaryEl, loadingEl, doneBtn, qrImgEl);
+    } catch (err) {
+      if (loadingEl) loadingEl.style.display = 'none';
+      if (errorEl) {
+        errorEl.textContent = 'Ошибка соединения с сервером: ' + err.message;
+        errorEl.classList.add('show');
+      }
+    }
+  }
+
+  function startPolling(orderId, amount, fio, phone, email, summaryEl, loadingEl, doneBtn, qrImgEl) {
+    if (pollTimer) clearInterval(pollTimer);
+
+    if (summaryEl) {
+      summaryEl.style.display = 'block';
+      summaryEl.innerHTML =
+        `<b>Номер заказа:</b> ${orderId}<br>` +
+        `<b>ФИО:</b> ${fio}<br>` +
+        `<b>Телефон:</b> ${phone}<br>` +
+        (email ? `<b>Почта:</b> ${email}<br>` : '') +
+        `<b>К оплате:</b> <span class="pay-sum">${amount.toLocaleString('ru-RU')} ₽</span><br>` +
+        `<b>Статус:</b> <span id="statusText_${orderId}">Ожидаем QR-код...</span>`;
+    }
+
+    const checkStatus = async () => {
+      try {
+        const r = await fetch(API_BASE + '/api/order-status?orderId=' + encodeURIComponent(orderId));
+        if (!r.ok) return;
+        const d = await r.json();
+        const stEl = document.getElementById(`statusText_${orderId}`);
+        if (d.qrUrl) {
+          if (loadingEl) loadingEl.style.display = 'none';
+          if (stEl) stEl.textContent = 'QR-код получен — отсканируйте для оплаты';
+          if (qrImgEl) {
+            if (qrImgEl.dataset.baseUrl !== d.qrUrl) {
+              qrImgEl.dataset.baseUrl = d.qrUrl;
+              qrImgEl.src = API_BASE + d.qrUrl + '?t=' + Date.now();
+            }
+            qrImgEl.style.display = 'block';
+          }
+          if (doneBtn) doneBtn.disabled = false;
+        }
+      } catch (e) {}
+    };
+
+    checkStatus();
+    pollTimer = setInterval(checkStatus, 2000);
+  }
+
+  document.getElementById('flyNextBtn').addEventListener('click', () => {
+    if (!selectedOffer) return;
+    const paxCount = selectedOffer.formPaxCount || selectedOffer.totalPax || 1;
+    const passengers = [];
+    let ok = true;
+
+    for (let i = 0; i < paxCount; i++) {
+      const fioEl = document.getElementById(`flyFio_${i}`);
+      const phoneEl = document.getElementById(`flyPhone_${i}`);
+      const emailEl = document.getElementById(`flyEmail_${i}`);
+      const fioErrEl = document.getElementById(`flyFioErr_${i}`);
+      const phoneErrEl = document.getElementById(`flyPhoneErr_${i}`);
+      const emailErrEl = document.getElementById(`flyEmailErr_${i}`);
+
+      const fio = fioEl ? fioEl.value.trim() : '';
+      const phone = phoneEl ? phoneEl.value.trim() : '';
+      const email = emailEl ? emailEl.value.trim() : '';
+
+      const fioErr = validateFlyFio(fio);
+      if (fioErrEl) fioErrEl.textContent = fioErr;
+      if (fioErr) ok = false;
+
+      const digits = phone.replace(/\D/g, '');
+      let phoneErr = '';
+      if (digits.length !== 11 || !(digits.startsWith('7') || digits.startsWith('8'))) {
+        phoneErr = 'Введите корректный номер (11 цифр, +7 или 8).';
+        ok = false;
+      }
+      if (phoneErrEl) phoneErrEl.textContent = phoneErr;
+
+      const emailErr = validateFlyEmail(email);
+      if (emailErrEl) emailErrEl.textContent = emailErr;
+      if (emailErr) ok = false;
+
+      passengers.push({ fio, phone, email });
+    }
+
+    if (!ok) return;
+
+    checkoutFormGrid.style.display = 'none';
+    flyPay.classList.add('show');
+    payLoading.style.display = 'flex';
+    payWaitText.textContent = 'Заявка отправлена. Ожидаем QR-код для оплаты...';
+
+    const extraPrice = confirmedBaggageKg * BAGGAGE_PRICE_PER_KG;
+    const totalToPay = selectedOffer.totalPrice + extraPrice;
+    const familyTag = (isFamilyMode || selectedOffer.familyCode) ? `СЕМЕЙНЫЙ ПОЛЁТ (код ${selectedOffer.familyCode || activeFamilyCode}) | ` : '';
+    let desc = `${familyTag}${selectedOffer.airline.name} (${selectedOffer.flightNum}) | ${selectedOffer.from} → ${selectedOffer.to} | Туда: ${selectedOffer.depDate} | Обратно: ${selectedOffer.retDate || '—'} | ${selectedOffer.totalPax} пасс. | ${selectedOffer.paxClass}`;
+    if (confirmedBaggageKg > 0) desc += ` | Багаж ${confirmedBaggageKg} кг`;
+    else desc += ' | Без багажа';
+
+    createOrder(totalToPay, passengers, desc, paySummary, payLoading, payDoneBtn, flyQrImg, payError);
+  });
+
+  payBackBtn.addEventListener('click', () => {
+    if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+    flyPay.classList.remove('show');
+    checkoutFormGrid.style.display = 'grid';
+  });
+
+  function showEticket(rows) {
+    document.getElementById('etPnr').textContent = lastOrderMeta ? lastOrderMeta.orderId : 'FL-OK';
+    const box = document.getElementById('etDetails');
+    box.innerHTML = rows.map(([k, v]) => `<div class="modal-line"><span style="color:var(--muted)">${k}</span><b>${v}</b></div>`).join('');
+    document.getElementById('eticketModal').classList.add('show');
+  }
+
+  document.getElementById('closeEticketBtn').addEventListener('click', () => {
+    document.getElementById('eticketModal').classList.remove('show');
+  });
+
+  payDoneBtn.addEventListener('click', () => {
+    if (payDoneBtn.disabled) return;
+    if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+    if (selectedOffer && lastOrderMeta) {
+      showEticket([
+        ['Пассажир', lastOrderMeta.fio],
+        ['Маршрут', `${selectedOffer.from} → ${selectedOffer.to}`],
+        ['Даты', `${selectedOffer.depDate}${selectedOffer.retDate ? ' — ' + selectedOffer.retDate : ''}`],
+        ['Пассажиры / класс', `${selectedOffer.totalPax} пасс. • ${selectedOffer.paxClass}`],
+        ['Багаж', confirmedBaggageKg > 0 ? `${confirmedBaggageKg} кг` : 'Без багажа'],
+        ['Оплачено', `${lastOrderMeta.amount.toLocaleString('ru-RU')} ₽`]
+      ]);
+    }
+    flyPay.classList.remove('show');
+    checkoutBox.classList.remove('show');
+  });
+
+  /* COOKIE BANNER */
+  const cookieBanner = document.getElementById('cookieBanner');
+  const cookieOkBtn = document.getElementById('cookieOkBtn');
+  const COOKIE_KEY = 'flyora_cookies_accepted_v1';
+
+  let cookieAccepted = false;
+  try {
+    cookieAccepted = window.localStorage.getItem(COOKIE_KEY) === '1';
+  } catch (e) {}
+
+  if (!cookieAccepted) {
+    cookieBanner.classList.add('show');
+  }
+
+  cookieOkBtn.addEventListener('click', () => {
+    try {
+      window.localStorage.setItem(COOKIE_KEY, '1');
+    } catch (e) {}
+    cookieBanner.classList.add('hiding');
+    setTimeout(() => {
+      cookieBanner.classList.remove('show');
+      cookieBanner.classList.remove('hiding');
+    }, 220);
+  });
+
+  const burger = document.getElementById('burger');
+  const navLinks = document.getElementById('navLinks');
+  burger.addEventListener('click', () => navLinks.classList.toggle('open'));
+  navLinks.querySelectorAll('a').forEach(a => a.addEventListener('click', () => navLinks.classList.remove('open')));
+</script>
+</body>
+</html>
